@@ -2,7 +2,7 @@
 
 FPL Draft-planlegger med live-statistikk, prognoser, waivers, bytteplan, historikk og iPhone-webapp (PWA).
 
-Dette offentlige repoet inneholder programkode, offentlig fotballstatistikk og en syntetisk eksempel-liga. Ekte ligadata, bruker-ID, produksjonsdata, personlige lagoppstillinger og passord er ikke med.
+Dette offentlige repoet inneholder programkode, offentlig fotballstatistikk og Selvmaals FPL Draft-liga, etter godkjenning fra eieren. Kun de vanlige FPL-lagnavnene, spillerne og ligastatistikken publiseres. Passord, kontoinformasjon, private planendringer og produksjonsdatabasen er ikke med.
 
 ## Utvikling og test
 
@@ -37,4 +37,6 @@ Eksisterende planer og låste prognoser må eksporteres/importeres separat fra d
 
 ## GitHub Pages (statisk iPhone-utgave)
 
-Main branch root inneholder en separat, installérbar versjon av appen (index.html, pages-app, pages.webmanifest). Åpne GitHub Pages HTTPS-adressen og velg Safari > Del > Legg til på Hjem-skjerm. GitHub Actions oppdaterer offentlig FPL-statistikk i main; klienten leser den offentlige raw-filen. Lag, ligadata og plan lagres lokalt etter privat import. Historikk fra den private D1-databasen og serverbaserte live-oppdateringer hører fortsatt til den opprinnelige serverutgaven. Ikke legg private data i repoet. En liga-import kan legges i URL-fragmentet på en privat lenke; fragmentet fjernes etter lokal import og sendes ikke til serveren. 
+Main branch root inneholder en separat, installérbar versjon av appen (index.html, pages-app, pages.webmanifest). Åpne GitHub Pages HTTPS-adressen og velg Safari > Del > Legg til på Hjem-skjerm. GitHub Actions oppdaterer offentlig FPL-statistikk i main; klienten leser den offentlige raw-filen. Selvmaal og ligaen oppdateres fra FPL Draft via GitHub Actions. Endringer i din plan lagres lokalt. Historikk fra den private D1-databasen og serverbaserte live-oppdateringer hører fortsatt til den opprinnelige serverutgaven. Ikke legg passord, tilgangsnøkler eller private planer i repoet. En liga-import kan legges i URL-fragmentet på en privat lenke; fragmentet fjernes etter lokal import og sendes ikke til serveren. 
+
+Pages viser Selvmaal og ligaens ordinære FPL-lagnavn som standard, etter godkjenning fra eieren. Ligadata og offentlige spillerdata oppdateres i samme GitHub Actions-jobb ca. hvert 15. minutt (forsinkelser kan forekomme). Ingen passord, private planer eller D1-data publiseres. Planendringer lagres på enheten.

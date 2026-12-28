@@ -1,5 +1,5 @@
 'use client'
-import {apiFetch} from '../lib/client-api'
+import {apiFetch,pagesBootstrap} from '../lib/client-api'
 import {useState,useEffect,useRef} from 'react';
 import {attach,type League,entryID,leagueID} from '../lib/league';
 import type {LiveData} from '../lib/fetch-data';
@@ -7,24 +7,26 @@ import leagueSnapshot from '../lib/league-snapshot.json';
 import {draftOnly} from '../lib/feed';
 import snapshot from '../lib/snapshot.json';
 import {fresh,validate,activeWeek,type Data,type Plan} from '../lib/football';
-export const initialData=snapshot as Data;
+export const initialData=(pagesBootstrap()?.data??snapshot) as Data;
 import {changes,followWeek,type Notice} from '../lib/alerts';
 type Copy={plan:Plan,revision:number,dirty:boolean};
 const key='draftrommet:v1';
+const bootstrap=pagesBootstrap();
 const sample=leagueSnapshot as League;
-const seed:League={...sample,id:leagueID,demo:true,sides:sample.sides.map(s=>s.id===1000000001?{...s,id:entryID}:s)};
+const seed:League=(bootstrap?.league as League|undefined)??{...sample,id:leagueID,demo:true,sides:sample.sides.map(s=>s.id===1000000001?{...s,id:entryID}:s)};
 const first=()=>({...fresh(),base:seed.squad,linked:true})
 
-function read(k:string){try{return JSON.parse(localStorage.getItem(k)||'null')}catch{return null}}
-function write(k:string,obj:unknown){try{localStorage.setItem(k,JSON.stringify(obj));return true}catch{return false}}
+const prefix=bootstrap?.defaultTeam?'pages-v2:'+entryID+':':'';
+function read(k:string){try{return JSON.parse(localStorage.getItem(prefix+k)||'null')}catch{return null}}
+function write(k:string,obj:unknown){try{localStorage.setItem(prefix+k,JSON.stringify(obj));return true}catch{return false}}
 function valid(p:Plan,d:Data){
  const pool=Object.fromEntries(d.players.map(t=>[t.id,t]));
  return p?.base&&validate(p.base,pool)&&p.ownership&&p.rounds&&Object.values(p.rounds).every(r=>validate(r.ids,pool))
 }
 export function useDraft(){
  const [data,setData]=useState<Data>(initialData);
- const [week,setWeek]=useState(16);
- const [now,setNow]=useState(Date.parse(snapshot.date));
+ const [week,setWeek]=useState(bootstrap?activeWeek(initialData):16);
+ const [now,setNow]=useState(Date.parse(initialData.date));
  const [busy,setBusy]=useState(false), [offline,setOffline]=useState(false);
  const [plan,update]=useState<Plan>(first);
  const [league,setLeague]=useState<League>(seed);

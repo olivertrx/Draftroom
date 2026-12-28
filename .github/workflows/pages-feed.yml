@@ -1,8 +1,8 @@
-name: Update public Pages football feed
+name: Update Pages FPL player and league feed
 on:
   workflow_dispatch:
   schedule:
-    - cron: '17 * * * *'
+    - cron: '7,22,37,52 * * * *'
 permissions:
   contents: write
 concurrency:

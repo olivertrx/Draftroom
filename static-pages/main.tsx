@@ -1,14 +1,14 @@
 import React from 'react'
 import {createRoot} from 'react-dom/client'
 import css from '../app/globals.css?raw'
-import {publicFeed,localApi} from './api'
+import {publicFeed,publicLeague,localApi} from './api'
 import {readPrivate,identity,validateImport,savePrivate,clearPrivate} from './storage'
 
 const base=new URL('./',location.href).href.split('?')[0].split('#')[0]
 const root=document.getElementById('root')!
 const message=document.getElementById('pages-status')!
 let privateData=readPrivate()
-message.textContent=privateData?'Privat lag importert · lagres på denne enheten. Oppdateres ved ny import.':'Eksempellag · importer privat lag for å bruke egen tropp.'
+message.textContent='Henter Selvmaal …'
 const sync=document.getElementById('pages-import') as HTMLInputElement
 sync.addEventListener('change',async()=>{
  const file=sync.files?.[0];if(!file)return
@@ -32,7 +32,7 @@ if(source){
 }
 
 try{
- const [feed,...parts]=await Promise.all([publicFeed(base),...Array.from({length:7},(_,i)=>fetch(new URL('assets/bundled-assets.'+String(i).padStart(2,'0')+'.txt',base)).then(r=>{if(!r.ok)throw Error();return r.text()}))])
+ const [feed,defaultLeague,...parts]=await Promise.all([publicFeed(base),publicLeague(base),...Array.from({length:7},(_,i)=>fetch(new URL('assets/bundled-assets.'+String(i).padStart(2,'0')+'.txt',base)).then(r=>{if(!r.ok)throw Error();return r.text()}))])
  const payload=fragment.get('league')
  if(payload){
   try{
@@ -54,7 +54,10 @@ try{
  const style=document.createElement('style')
  style.textContent=css.replace(/url\((['"]?)(\/[^)'"]+)\1\)/g,(_m,_q,path)=>'url("'+asset(path)+'")')
  document.head.appendChild(style)
- ;(globalThis as any).__DRAFTROOM_PAGES__={fetch:localApi(feed,base),asset,identity:privateData&&identity(privateData)}
+ const selection=defaultLeague??privateData?.league
+ const chosen=defaultLeague?{entryID:208937,leagueID:40270}:privateData&&identity(privateData)
+ ;(globalThis as any).__DRAFTROOM_PAGES__={fetch:localApi(feed,base,defaultLeague),asset,identity:chosen,bootstrap:{data:feed,league:selection,defaultTeam:!!defaultLeague}}
+ if(defaultLeague){document.querySelector('.pages-strip')?.setAttribute('hidden','');}
  const {default:Planner}=await import('../app/planner')
  createRoot(root).render(<Planner/>)
 }catch{
