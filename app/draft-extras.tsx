@@ -1,4 +1,5 @@
 'use client'
+import {apiFetch} from '../lib/client-api'
 import {useMemo,useState} from 'react'
 import {ChevronDown,Target,ListOrdered,ChartNoAxesColumn} from 'lucide-react'
 import {leagueProjections} from '../lib/league-projections'
@@ -63,7 +64,7 @@ export function ForecastAccuracy(){
   if(state==='loading'||state==='done')return
   setState('loading')
   try{
-   const r=await fetch('/api/calibration',{cache:'no-store',signal:AbortSignal.timeout(14000)})
+   const r=await apiFetch('/api/calibration',{cache:'no-store',signal:AbortSignal.timeout(14000)})
    const json=await r.json() as ReturnType<typeof scoreAccuracy>&{missing:number}
    if(!r.ok||!Array.isArray(json.rows))throw Error()
    setResults(json);setState('done')

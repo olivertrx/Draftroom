@@ -1,4 +1,5 @@
 'use client'
+import {apiFetch} from '../lib/client-api'
 import {useState,useEffect,useRef} from 'react';
 import {attach,type League,entryID,leagueID} from '../lib/league';
 import type {LiveData} from '../lib/fetch-data';
@@ -55,7 +56,7 @@ export function useDraft(){
   if(pending.current)return;
   pending.current=true;lastAttempt.current=Date.now();setBusy(true);
   try{
-   const r=await fetch('/api/data',{cache:'no-store',signal:AbortSignal.timeout(25000)});
+   const r=await apiFetch('/api/data',{cache:'no-store',signal:AbortSignal.timeout(25000)});
    const incoming=await r.json() as LiveData;
    const {league:updated,prepared:_prepared,...next}=incoming;
    if(!r.ok||!valid(current.current.plan,next)||Date.parse(next.date)<Date.parse(stored.current.date)-60000)throw Error();
@@ -91,9 +92,9 @@ export function useDraft(){
    while(current.current.dirty){
     const sent=current.current;
     setStatus('Lagrer');
-    const r=await fetch('/api/plan',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(sent),keepalive:JSON.stringify(sent).length<40000,signal:AbortSignal.timeout(10000)});
+    const r=await apiFetch('/api/plan',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(sent),keepalive:JSON.stringify(sent).length<40000,signal:AbortSignal.timeout(10000)});
     if(r.status===409){
-     const other=await (await fetch('/api/plan',{cache:'no-store'})).json() as Copy;
+     const other=await (await apiFetch('/api/plan',{cache:'no-store'})).json() as Copy;
      if(!valid(other.plan,stored.current))throw Error();
      if(JSON.stringify(other.plan)!==JSON.stringify(current.current.plan)){setConflict(other);setStatus('Velg versjon');return}
      assign({...other,dirty:false});break;
@@ -128,7 +129,7 @@ export function useDraft(){
   advance(stored.current,Date.now());setNow(Date.now());
   async function start(){
    try{
-    const response=await fetch('/api/plan',{cache:'no-store',signal:AbortSignal.timeout(6000)});
+    const response=await apiFetch('/api/plan',{cache:'no-store',signal:AbortSignal.timeout(6000)});
     if(!response.ok)throw Error();
     const server=await response.json() as Copy;
     if(!alive)return;

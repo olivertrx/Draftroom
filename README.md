@@ -34,3 +34,7 @@ Eksisterende planer og låste prognoser må eksporteres/importeres separat fra d
 
 ## iPhone
 Åpne den ferdig deployede HTTPS-nettsiden i Safari. Del > Legg til på Hjem-skjerm > Åpne som webapp.
+
+## GitHub Pages (statisk iPhone-utgave)
+
+Main branch root inneholder en separat, installérbar versjon av appen (index.html, pages-app, pages.webmanifest). Åpne GitHub Pages HTTPS-adressen og velg Safari > Del > Legg til på Hjem-skjerm. GitHub Actions oppdaterer offentlig FPL-statistikk i main; klienten leser den offentlige raw-filen. Lag, ligadata og plan lagres lokalt etter privat import. Historikk fra den private D1-databasen og serverbaserte live-oppdateringer hører fortsatt til den opprinnelige serverutgaven. Ikke legg private data i repoet. En liga-import kan legges i URL-fragmentet på en privat lenke; fragmentet fjernes etter lokal import og sendes ikke til serveren. 

@@ -1,7 +1,8 @@
+import {pagesIdentity} from './client-api.ts'
 import {initial,validate,lineup,best,replace,forecast,games,type Plan,type Data,type Player} from './football.ts'
 // Deployment values are injected at build time, never committed.
-export const entryID=Number(process.env.NEXT_PUBLIC_DRAFT_ENTRY_ID || 1000000001)
-export const leagueID=Number(process.env.NEXT_PUBLIC_DRAFT_LEAGUE_ID || 1000000000)
+export const entryID=Number(pagesIdentity()?.entryID || process.env.NEXT_PUBLIC_DRAFT_ENTRY_ID || 1000000001)
+export const leagueID=Number(pagesIdentity()?.leagueID || process.env.NEXT_PUBLIC_DRAFT_LEAGUE_ID || 1000000000)
 export const configured=Number.isSafeInteger(entryID)&&Number.isSafeInteger(leagueID)&&entryID>0&&leagueID>0&&entryID!==1000000001&&leagueID!==1000000000
 export type Side={id:number,name:string,rank:number,last:number,points:number,event:number,priority:number,ids:number[]}
 export type League={demo?:boolean,tradeMode?:string,tradeable?:number[],id:number,name:string,week:number,classic:boolean,asOf:string,sides:Side[],squad:number[],ordered:boolean,officialPicks?:number[],free:number[],locked:number[],deals:{id?:number,in:number,out:number,week:number,team:number,kind:string}[]}

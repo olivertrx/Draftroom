@@ -1,4 +1,5 @@
 'use client'
+import {assetUrl} from '../lib/client-api'
 import {useState,useEffect,useRef,useMemo,type ReactNode} from 'react';
 import {Bell,BellRing,ArrowLeftRight,ArrowUpDown,Trophy,CalendarDays,Check,ChevronDown,ChevronLeft,ChevronRight,Clock3,Columns2,History,Info,LayoutList,Palette,RefreshCw,Search,TriangleAlert,Undo2,UsersRound,X,ClipboardPaste,ShieldCheck,CloudOff,Plus,ChevronUp,ClipboardList} from 'lucide-react';
 import {useDraft} from './state';
@@ -183,8 +184,8 @@ export default function Planner(){
   commit({...plan,custom:true,base:next,ownership,rounds:{}},'Troppen er oppdatert',true);select(next.includes(411)?411:next[0]);setCompare(0);setMine(0);navigate(0)
  }
  function match(p:Player,q:string){return norm(p.name+' '+full(p)+' '+team(p).short+' '+team(p).name).includes(norm(q))}
- function badge(t:ReturnType<typeof team>,size=21){return <img src={'/badges/'+t.code+'.png'} alt={t.name} width={size} height={size} className="crest"/>}
- function kit(p:Player){return <img className="kit" src={'/shirts/'+team(p).code+(p.pos===1?'_1':'')+'.webp'} alt=""/>}
+ function badge(t:ReturnType<typeof team>,size=21){return <img src={assetUrl('/badges/'+t.code+'.png')} alt={t.name} width={size} height={size} className="crest"/>}
+ function kit(p:Player){return <img className="kit" src={assetUrl('/shirts/'+team(p).code+(p.pos===1?'_1':'')+'.webp')} alt=""/>}
  function name(p:Player,info?:string){
   return <span className="identity">{kit(p)}<span><strong>{p.name} {flag(p)&&<TriangleAlert size={14} className={p.status==='d'?'yellow':'red'}/>}</strong><small>{info||team(p).short+' · '+positions[p.pos]}</small></span></span>
  }

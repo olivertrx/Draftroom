@@ -1,4 +1,6 @@
 'use client'
+import {assetUrl} from '../lib/client-api'
+import {apiFetch} from '../lib/client-api'
 import {createContext,useContext,useEffect,useState,type ReactNode} from 'react'
 import {Timer} from 'lucide-react'
 import {countdown,primaryMatch,type Matchday,type MatchFrame} from '../lib/matchday'
@@ -18,7 +20,7 @@ export function useMatchday(round:number,final:boolean,refresh:number){
    const began=Date.now()
    let delay=30000
    try{
-    const r=await fetch('/api/matchday?r='+round,{cache:'no-store',signal:AbortSignal.any([abort.signal,AbortSignal.timeout(16000)])})
+    const r=await apiFetch('/api/matchday?r='+round,{cache:'no-store',signal:AbortSignal.any([abort.signal,AbortSignal.timeout(16000)])})
     if(!r.ok)throw Error()
     const day=await r.json() as Matchday
     if(day.round!==round||!day.matches?.length||!Number.isFinite(day.fetched))throw Error()
@@ -78,7 +80,7 @@ const kickoff=(m:Pick<MatchFrame,'date'>)=>m.date&&Number.isFinite(Date.parse(m.
 const playing=(m:MatchFrame)=>m.phase==='done'||m.phase==='live'
 const score=(m:MatchFrame)=>m.homeScore!==null&&m.awayScore!==null?m.homeScore+'–'+m.awayScore:'–'
 const time=(m:MatchFrame,stale:boolean)=>m.phase==='done'?'Slutt':stale?'Sist':m.clock??'Live'
-const crest=(t:Team)=><img alt={t.short} width={16} height={16} src={'/badges/'+t.code+'.png'}/>
+const crest=(t:Team)=><img alt={t.short} width={16} height={16} src={assetUrl('/badges/'+t.code+'.png')}/>
 type Props={matches:MatchFrame[],id:number,teams:Record<number,Team>,stale:boolean}
 export function matchText({matches,id,teams,stale}:Props){
  return matches.map(m=>{

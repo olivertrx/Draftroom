@@ -1,4 +1,5 @@
 'use client'
+import {apiFetch} from '../lib/client-api'
 import {useEffect,useState,type ReactNode} from 'react'
 import {History} from 'lucide-react'
 import {RoundReview} from './round-review'
@@ -11,7 +12,7 @@ export function RoundArchive({week,pool,upcoming,goUpcoming,renderPitch,day,stal
  useEffect(()=>{
   const c=new AbortController()
   const timer=window.setTimeout(()=>{c.abort();setState('error')},13000)
-  fetch('/api/round-archive?r='+week,{cache:'no-store',signal:c.signal}).then(async r=>{
+  apiFetch('/api/round-archive?r='+week,{cache:'no-store',signal:c.signal}).then(async r=>{
    if(!r.ok)throw Error()
    const a=await r.json() as Archived
    if(a.round!==week||!Array.isArray(a.lineup))throw Error()
