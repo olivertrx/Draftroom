@@ -1,0 +1,1 @@
+CREATE TABLE IF NOT EXISTS round_forecasts (round INTEGER PRIMARY KEY, deadline TEXT NOT NULL, captured TEXT NOT NULL, ratings TEXT NOT NULL);

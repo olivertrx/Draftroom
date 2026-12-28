@@ -1,0 +1,45 @@
+name: Draftrommet main
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: draftrommet-production
+  cancel-in-progress: false
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci
+      - run: node --experimental-strip-types --test tests/*.test.mjs
+      - run: npx tsc --noEmit
+      - run: npm run build
+  deploy:
+    needs: validate
+    if: github.ref == 'refs/heads/main' && vars.DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      DRAFTROOM_D1_ID: ${{ secrets.DRAFTROOM_D1_ID }}
+      DRAFTROOM_D1_NAME: ${{ vars.DRAFTROOM_D1_NAME || 'draftroom' }}
+      DRAFTROOM_WORKER_NAME: ${{ vars.DRAFTROOM_WORKER_NAME || 'draftroom' }}
+      DRAFTROOM_PASSWORD: ${{ secrets.DRAFTROOM_PASSWORD }}
+      NEXT_PUBLIC_DRAFT_ENTRY_ID: ${{ secrets.DRAFT_ENTRY_ID }}
+      NEXT_PUBLIC_DRAFT_LEAGUE_ID: ${{ secrets.DRAFT_LEAGUE_ID }}
+      NEXT_PUBLIC_DRAFT_URL: ${{ vars.DRAFTROOM_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci
+      - run: npm run build
+      - run: node scripts/deploy.mjs
