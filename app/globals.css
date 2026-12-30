@@ -1840,3 +1840,74 @@ html{color:var(--theme-text,#f6f5ed)}
  }
  :root[data-look]:not([data-look="coquette"]) .marketTabs button[aria-pressed=true]{color:var(--ink)}
 }
+
+/* All boards, including locked lineups, share the round picker. */
+.roundPicker{position:relative;display:flex;align-items:center;gap:4px;min-height:42px}
+.roundPicker>svg{color:var(--accent);margin-top:3px}
+.roundPicker select{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer;font-size:16px}
+.roundPicker:focus-within{outline:2px solid var(--accent);outline-offset:2px}
+.round .arrows button{min-width:38px;min-height:38px}
+.dates.roundStatus{font-size:.9rem;font-weight:600;color:var(--muted);font-variant-numeric:tabular-nums;gap:12px}
+.roundStatus .nextPlan{min-height:36px;gap:1px;color:var(--accent);font-weight:750;white-space:nowrap}
+.boardContext.planContext{width:100%;border:none;justify-content:space-between;min-height:45px;font-size:.9rem}
+.planContext strong{color:var(--theme-text)}
+.selectedMatches{grid-template-columns:minmax(0,1fr)}
+.fixtureCell time{order:1;margin-left:8px;font-size:.8125rem;font-weight:600}
+.roundArchive.layout{max-width:none;gap:20px}
+.boardHeader.archiveScore{display:flex;justify-content:space-between;align-items:center;padding:11px 8px 11px 15px;gap:8px}
+.archiveScore h2{display:flex;gap:6px;align-items:center;font-size:1.125rem;letter-spacing:-.025em}
+.archiveScore h2 svg{color:var(--accent)}
+.archiveScore small{display:block;margin-top:3px;font-weight:540}
+.roundTotal{display:flex;align-items:center;gap:2px}
+.roundTotal>strong{font-size:1.68rem;letter-spacing:-.04em;font-weight:820;font-variant-numeric:tabular-nums;color:var(--accent);white-space:nowrap}
+.roundTotal .infoNote summary{min-height:40px;min-width:36px}
+.roundTotal .infoNoteBody{z-index:10;font-size:.9rem}
+.roundTotal .infoNoteBody p+p{margin-top:8px}
+.roundArchive .boardViews{flex:1}
+.roundArchive .boardViews button{flex:1}
+.roundAside h2{padding:16px;font-size:1.1rem;border-bottom:1px solid var(--line)}
+.roundGames{padding:0 16px}
+.roundGame{display:grid;grid-template-columns:1fr 86px 1fr;align-items:center;min-height:60px;font-variant-numeric:tabular-nums}
+.roundGame+.roundGame,.roundList button+button{border-top:1px solid var(--line)}
+.roundGame>span{display:flex;align-items:center;gap:9px;font-size:.95rem;font-weight:650}
+.roundGame>span:first-child{justify-content:flex-end}
+.roundGame>div{text-align:center}
+.roundGame strong,.roundGame small{display:block}
+.roundGame strong{font-size:1.06rem}
+.roundGame small{font-size:.78rem;margin-top:2px}
+.roundList{padding:4px 16px 10px}
+.roundList h3,.roundList button{display:grid;grid-template-columns:minmax(0,1fr) 54px 63px 18px;text-align:right;align-items:center;width:100%;font-size:.95rem;min-height:44px;font-variant-numeric:tabular-nums}
+.roundList h3{color:var(--muted);border-bottom:1px solid var(--line)}
+.roundList button span:first-child,.roundList h3 span{text-align:left}
+.roundList b{color:var(--accent)}
+.roundList button svg{color:var(--muted);margin-left:5px}
+.roundList button:hover{background:var(--panel2)}
+.roundArchive .archiveLink{display:inline-block;padding:12px 1px;font-size:.875rem}
+@media(max-width:880px){
+ .roundAside{display:none}
+ .roundArchive.layout{gap:0;grid-template-columns:minmax(0,1fr)}
+ .dates.roundStatus{justify-content:space-between;gap:4px}
+ .roundArchive .boardViews.seg button span{display:inline}
+ .roundStatus .nextPlan{min-height:32px}
+}
+@media(max-width:510px){
+ .dates.roundStatus{font-size:.83rem}
+ .boardHeader.archiveScore{padding:9px 4px 9px 11px}
+ .archiveScore h2{font-size:1rem}
+ .archiveScore small{font-size:.78rem}
+ .roundTotal>strong{font-size:1.45rem}
+ .roundStatus .nextPlan{font-size:.83rem}
+ .boardContext.planContext{font-size:.84rem}
+}
+@media(max-width:365px){
+ .roundPicker h1{font-size:1.47rem}
+ .roundPicker{gap:0}
+ .round .arrows button{min-width:34px}
+ .dates.roundStatus,.roundStatus .nextPlan{font-size:.76rem}
+ .archiveScore small{font-size:.73rem}
+ .roundTotal>strong{font-size:1.28rem}
+ .fixtureCell time{grid-column:1/-1;margin-left:0}
+}
+:root[data-look="coquette"] .arrows button:not(:disabled):hover,
+:root[data-look="coquette"] .boardViews button:hover,
+:root[data-look="coquette"] .tools button:hover{background:var(--panel2);color:var(--accent)}

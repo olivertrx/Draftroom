@@ -60,6 +60,12 @@ export function forecast(p:Player,fixtures:ReturnType<typeof games>){
 }
 export function norm(s:string){return s.toLowerCase().replace(/ø/g,'o').replace(/æ/g,'ae').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]/g,'')}
 export function activeWeek(data:Data,now=Date.now()){return data.weeks.find(w=>Date.parse(w.deadline)>now)?.id??38}
+// The editable round advances at the deadline. The opening screen follows
+// the ongoing FPL round until it is settled.
+export function homeWeek(data:Data,now=Date.now()){
+ const latest=data.weeks.filter(w=>Date.parse(w.deadline)<=now).at(-1)
+ return latest&&!latest.finished?latest.id:activeWeek(data,now)
+}
 export function allowed(p:Player,plan:Plan,current:number){
  return !plan.base.includes(p.id)&&plan.ownership[p.id]?.week===current&&plan.ownership[p.id]?.mode==='free'&&!['u','n'].includes(p.status)
 }

@@ -1,14 +1,13 @@
 'use client'
-import {assetUrl} from '../lib/client-api'
+import {assetUrl,pagesBootstrap} from '../lib/client-api'
 import {useState,useEffect,useRef,useMemo,type ReactNode} from 'react';
 import {Bell,BellRing,ArrowLeftRight,ArrowUpDown,Trophy,CalendarDays,Check,ChevronDown,ChevronLeft,ChevronRight,Clock3,Columns2,History,Info,LayoutList,Palette,RefreshCw,Search,TriangleAlert,Undo2,UsersRound,X,ClipboardPaste,ShieldCheck,CloudOff,Plus,ChevronUp,ClipboardList} from 'lucide-react';
 import {useDraft} from './state';
 import {health} from '../lib/alerts';
 import {Turf} from './pitch';
 import {MatchDetails,PitchMatch,PitchTime,matchText,useMatchday} from './matchday'
-import {playerMatches,roundMatches,matchdayReview} from '../lib/matchday'
+import {playerMatches,roundMatches} from '../lib/matchday'
 import {SquadStatus} from './squad-status';
-import {RoundReview} from './round-review';
 import {RoundArchive} from './round-archive';
 import {AppearanceOptions,useAppearance} from './appearance';
 import {KuromiMark,PageFlowers} from './coquette-decoration';
@@ -64,6 +63,7 @@ export default function Planner(){
  const appearance=useAppearance();
  const [kissBeat,setKissBeat]=useState(0);
  const unread=notices.filter(n=>!n.read)
+ const tip=unread.find(n=>n.kind!=='Runde'||Number(n.title.match(/runde (\d+)/i)?.[1])===week)
  const warnings=data.players.filter(p=>league.squad.includes(p.id)&&flag(p))
  const current=activeWeek(data,now);
  const when=data.weeks.find(w=>w.id===week)!;
@@ -77,11 +77,11 @@ export default function Planner(){
  const line=plan.rounds[week]||{ids:plan.base,trades:[]}, ids=line.ids, trades=line.trades;
  const start=ids.slice(0,11),bench=ids.slice(11);
  const total=(a:number[])=>a.slice(0,11).reduce((t,id)=>t+xp(id),0);
- const [tab,go]=useState(0),[view,setView]=useState<'pitch'|'list'|'fixtures'>('pitch'),[boardSource,setBoardSource]=useState<'plan'|'fpl'>('plan'),[modal,open]=useState<Dialog>(''),[selected,select]=useState(411);
+ const [tab,go]=useState(0),[view,setView]=useState<'pitch'|'list'|'fixtures'>('pitch'),[modal,open]=useState<Dialog>(''),[selected,select]=useState(411);
  const [pointPlayer,setPointPlayer]=useState(0);
  const [room,setRoom]=useState<{from?:number,to?:number}|null>(null)
  useEffect(()=>{
-  if(new URLSearchParams(window.location.search).get('vis')==='spillerbytter'){setRoom({});go(1)}
+  if(new URLSearchParams(window.location.search).get('vis')==='spillerbytter'){setWeek(current);setRoom({});go(1)}
  },[])
  const [swap,setSwap]=useState(0),[compare,setCompare]=useState(0),[mine,setMine]=useState(0);
  const [query,search]=useState(''),[pos,setPos]=useState(0),[filter,setFilter]=useState('free'),[sort,setSort]=useState('xp'),[limit,show]=useState(35);
@@ -91,7 +91,7 @@ export default function Planner(){
  const [detail,setDetail]=useState(false);
  const lastWeek=useRef(week)
  useEffect(()=>{
-  if(lastWeek.current!==week){lastWeek.current=week;open('');setSwap(0);setCompare(0);setMine(0);undo(null);tell('');setDetail(false)}
+  if(lastWeek.current!==week){lastWeek.current=week;if(archived)go(0);open('');setSwap(0);setCompare(0);setMine(0);undo(null);tell('');setDetail(false)}
  },[week])
  useEffect(()=>{undo(null)},[plan.base.join(',')])
  const timer=useRef<any>(null);
@@ -101,38 +101,22 @@ export default function Planner(){
  const confirmed=book.mode, me=league.sides.find(t=>t.id===entryID)!
  const fromServer=feed==='live'&&book.fresh
  const squad=useMemo(()=>compareSquads(league,ids,week),[league,ids,week])
- const official=squad.official&&validate(squad.official,pool)?squad.official:null
- const fplBoard=boardSource==='fpl'
- const recent=data.weeks.filter(w=>Date.parse(w.deadline)<=now).at(-1)
- const watch=tab!==0?0:archived?week:fplBoard&&official?league.week:recent&&!recent.finished?recent.id:0
  const [matchRefresh,refreshMatches]=useState(0)
- const {day,failed}=useMatchday(watch,!!data.weeks.find(w=>w.id===watch)?.finished,matchRefresh)
- const liveRound=day?.matches.some(f=>f.phase==='live')&&!failed?day.round:0
- // Default to the published matchday when the deadline passes. Once the user
- // chooses a view, don't interrupt planning or move them during a swap.
- const viewed=useRef(0)
- function chooseBoard(source:'plan'|'fpl'){
-  viewed.current=recent?.id??0
-  setBoardSource(source);setSwap(0);setDetail(false)
- }
- useEffect(()=>{
-  if(!day||archived||week!==current||day.round!==recent?.id||day.round!==league.week||!official||
-     viewed.current===day.round||view!=='pitch'||tab!==0||modal||swap||failed)return
-  if(day.matches.some(f=>f.phase==='live'||(f.phase==='scheduled'&&f.date))){
-   viewed.current=day.round;setBoardSource('fpl')
-  }
- },[day,archived,week,current,recent?.id,league.week,official,view,tab,modal,swap,failed])
- const boardStart=fplBoard?(official?.slice(0,11)??[]):start;
- const boardBench=fplBoard?(official?.slice(11)??[]):bench;
- const unconfirmedIds=squad.owned.filter(id=>!!pool[id]);
- const boardWeek=!archived&&fplBoard&&view!=='fixtures'&&official?league.week:week;
+ const {archive,day,failed}=useMatchday(archived?week:0,when.finished,matchRefresh)
  const teams=useMemo(()=>Object.fromEntries(data.teams.map(t=>[t.id,t])),[data.teams])
- const frames=useMemo(()=>roundMatches(data,boardWeek,day),[data,boardWeek,day])
+ const roundPool=useMemo(()=>{
+  if(!archive?.clubs)return pool
+  const players={...pool}
+  for(const {id} of archive.lineup){
+   const club=archive.clubs[id]
+   if(pool[id]&&teams[club])players[id]={...pool[id],team:club}
+  }
+  return players
+ },[archive,pool,teams])
+ const frames=useMemo(()=>roundMatches(data,week,day),[data,week,day])
  function matchProps(p:Player){
-  return {matches:playerMatches(frames,p),id:p.id,teams,stale:failed&&watch===boardWeek}
+  return {matches:playerMatches(frames,p),id:p.id,teams,stale:failed}
  }
- const fplIds=official??unconfirmedIds;
- const boardPlayer=fplBoard?(pool[fplIds.includes(selected)?selected:fplIds[0]]??focus):focus;
  const label=busy?'Henter ligaen':(fromServer?'FPL Draft':'Lagret ligakopi')+' · '+date(league.asOf,false)
  const available=(p:Player)=>!ids.includes(p.id)&&book.eligible(p)
  const validTrade=(t:Trade)=>book.eligible(pool[t.inc])
@@ -147,15 +131,17 @@ export default function Planner(){
  const stamp=Date.parse(data.date),stale=now-stamp>86400000;
  function notify(text:string){clearTimeout(timer.current);tell(text);timer.current=setTimeout(()=>tell(''),3500)}
  function commit(next:Plan,desc?:string,canUndo=false){
+  if(closed||Date.parse(when.deadline)<=Date.now())return
   if(!ready){notify('Vent mens laget åpnes');return}
   undo(canUndo?plan:null);change(next);if(desc)notify(desc);
  }
  function update(next:number[],ops=trades,desc?:string){
+  if(closed)return
   if(!validate(next,pool)){notify('Ugyldig formasjon');return}
   commit({...plan,rounds:{...plan.rounds,[week]:{ids:next,trades:ops}}},desc,true)
  }
- function navigate(n:number){if(n!==0&&week<current)pickWeek(current);go(n);open('');setSwap(0);setDetail(false);window.scrollTo({top:0,behavior:'instant'})}
- function pickWeek(w:number){if(w>current&&fplBoard)chooseBoard('plan');setWeek(w);if(w<current||w===current&&closed)go(0);open('');setSwap(0);setCompare(0);setMine(0);undo(null);tell('');setDetail(false)}
+ function navigate(n:number){if(n!==0&&archived)pickWeek(current);go(n);open('');setSwap(0);setDetail(false);window.scrollTo({top:0,behavior:'instant'})}
+ function pickWeek(w:number){setWeek(w);if(w<current||Date.parse(data.weeks[w-1].deadline)<=now)go(0);open('');setSwap(0);setCompare(0);setMine(0);undo(null);tell('');setDetail(false)}
  function pick(id:number){
   if(archived){select(id);open('profile');return}
   if(swap){if(swap!==id&&canSwap(id)){update(replace(ids,swap,id),trades,pool[swap].name+' og '+pool[id].name+' har byttet plass');select(id)}setSwap(0);return}
@@ -194,7 +180,11 @@ export default function Planner(){
   return g.length?g.map(f=>f.opp.short+' ('+(f.home?'H':'B')+')').join(' · '):'Kampfri'
  }
  function calendar(p:Player){
-  return <div className="matches">{[week,week+1,week+2].filter(w=>w<=38).map(w=><div key={w} className="weekMatch"><small>R{w}</small>{games(data,p.team,w).length?games(data,p.team,w).map(f=><div className={'game diff'+f.diff} key={f.opp.id} title={(f.home?'Hjemme mot ':'Borte mot ')+f.opp.name+' · '+date(f.date)+' · Vanskelighet '+f.diff+'/5'}>{badge(f.opp,23)}<span>{f.opp.short} <em>({f.home?'H':'B'})</em></span></div>):<div className="game">Fri</div>}</div>)}</div>
+  const fixtures=games(data,p.team,week)
+  return <div className="matches selectedMatches"><div className="weekMatch">
+   {fixtures.length?fixtures.map(f=><div className={'game diff'+f.diff} key={f.opp.id} title={(f.home?'Hjemme mot ':'Borte mot ')+f.opp.name+' · '+date(f.date)+' · Vanskelighet '+f.diff+'/5'}>
+    {badge(f.opp,23)}<span>{f.opp.name} <em>({f.home?'H':'B'})</em></span></div>):<div className="game">Fri</div>}
+  </div></div>
  }
  function ownerSelect(p:Player){
   if(book.owners.has(p.id)||league.locked.includes(p.id)||book.fresh&&league.free.includes(p.id)&&plan.ownership[p.id]?.mode!=='taken'){
@@ -205,7 +195,6 @@ export default function Planner(){
  }
  function pitch(eleven:number[],reserves:number[]){
   return <>
-   {failed&&watch===boardWeek&&<div className="matchWarning" role="status">{day?'Kampdata fra '+date(new Date(day.fetched).toISOString(),false):'Kampdata er midlertidig utilgjengelige'}. Prøver igjen.</div>}
    <div className="pitch matchPitch"><Turf/>{[1,2,3,4].map(k=>{
     const row=eleven.filter(id=>pool[id].pos===k)
     return <div className={'pitchRow pos'+k+' count'+row.length} key={k}>{row.map(id=>node(id))}</div>
@@ -214,20 +203,18 @@ export default function Planner(){
   </>
  }
  function node(id:number,benchIndex?:number){
-  const p=pool[id],active=archived?modal==='profile'&&selected===id:(swap||boardPlayer.id)===id, possible=!archived&&canSwap(id);
-  const props=matchProps(p),desc=matchText(props)||fixture(p,boardWeek)
+  const p=roundPool[id],active=archived?modal==='profile'&&selected===id:(swap||focus.id)===id, possible=!archived&&canSwap(id);
+  const props=matchProps(p),desc=matchText(props)||fixture(p,week)
   return <div className="playerTile" key={id}><button aria-label={p.name+', '+desc+(!archived&&flag(p)?', '+status(p):'')+(benchIndex!==undefined?', benk':'')} title={full(p)+' · '+team(p).name+' · '+desc} onClick={()=>pick(id)} aria-pressed={active} disabled={!archived&&!!swap&&!possible&&!active} className={'player '+(active?'active ':'')+(possible?'possible ':'')+(benchIndex!==undefined?'reserve ':'')}>
-   <span className="jersey">{kit(p)}{!archived&&flag(p)&&<span className={'flag '+(p.status==='d'?'doubt':'')}><span>!</span></span>}{!archived&&!fplBoard&&trades.some(t=>t.inc===id)&&<span className="in"><ArrowLeftRight size={12}/></span>}{possible&&<span className="switch"><ArrowUpDown size={15}/></span>}</span>
-   <span className="tag"><strong>{p.name}</strong><PitchMatch {...props} club={p.team} partial={!!data.partial||!frames.length} week={boardWeek} expected={!archived&&boardWeek===week?xp(id):undefined} forecastStale={stale||offline||!!data.partial}/></span>
+   <span className="jersey">{kit(p)}{!archived&&flag(p)&&<span className={'flag '+(p.status==='d'?'doubt':'')}><span>!</span></span>}{!archived&&trades.some(t=>t.inc===id)&&<span className="in"><ArrowLeftRight size={12}/></span>}{possible&&<span className="switch"><ArrowUpDown size={15}/></span>}</span>
+   <span className="tag"><strong>{p.name}</strong><PitchMatch {...props} club={p.team} partial={!!data.partial||!frames.length} week={week} expected={!archived?xp(id):undefined} forecastStale={stale||offline||!!data.partial}/></span>
    {benchIndex!==undefined&&<span className="benchNo">{benchIndex===0?'K':benchIndex}</span>}
   </button>
-  {!archived&&<button type="button" className="playerInfo" aria-label={`Forventede poeng for ${p.name}, runde ${boardWeek}`} aria-haspopup="dialog" onClick={()=>{setPointPlayer(id);open('points')}}><Info size={16} aria-hidden="true"/></button>}
+  {!archived&&<button type="button" className="playerInfo" aria-label={`Forventede poeng for ${p.name}, runde ${week}`} aria-haspopup="dialog" onClick={()=>{setPointPlayer(id);open('points')}}><Info size={16} aria-hidden="true"/></button>}
   </div>
  }
  function profile(p:Player){
   const prediction=stats[p.id], cup=prediction.cup;
-  const next=data.fixtures.filter(m=>m.week>boardWeek&&(m.home===p.team||m.away===p.team)&&Date.parse(m.date)>now)
-    .sort((a,b)=>Date.parse(a.date)-Date.parse(b.date))[0]
   return <article className="card profile">
    <div className="portrait">
     <div className="profileText"><div className="club">{badge(team(p),24)}{team(p).name}<span>·</span>{positions[p.pos]}</div>
@@ -236,9 +223,9 @@ export default function Planner(){
     <PlayerPortrait key={p.code} code={p.code} name={full(p)} fallback={<div className="bigshirt">{kit(p)}</div>}/>
    </div>
    <div className="profileInner">
-    <MatchDetails {...matchProps(p)} week={boardWeek} next={next}/>
+    <MatchDetails {...matchProps(p)} week={week}/>
     <div className="stats"><div><span>Form</span><b>{num(p.form)}</b></div><div><span>Forv. min </span><b>{stats[p.id].mins}</b></div><div><span>Forv. poeng R{week}</span><b className="accent">{num(xp(p.id))}</b></div></div>
-    <div className="subHead"><h3>Kommende kamper</h3><button aria-label="Forklaring av kampfarger og prognoser" onClick={()=>open('sources')}><Info size={16}/></button></div>
+    <div className="subHead"><h3>Kamper i runde {week}</h3><button aria-label="Forklaring av kampfarger og prognoser" onClick={()=>open('sources')}><Info size={16}/></button></div>
     {calendar(p)}
     {cup&&<aside className="cupSignal" aria-label="Cupsignal">
      <div><strong>Cupsignal</strong><span>{prediction.cupMinutes?'+'+prediction.cupMinutes+' min i anslaget':'Ingen endring i anslaget'}</span></div>
@@ -249,7 +236,7 @@ export default function Planner(){
     {flag(p)&&p.news&&<div className="news">{p.news}</div>}
     <button className="textButton detail" onClick={()=>setDetail(!detail)} aria-expanded={detail}>{detail?'Skjul statistikk':'Vis mer statistikk'}{detail?<ChevronUp size={16}/>:<ChevronDown size={16}/>}</button>
     {detail&&<div className="more"><strong>{full(p)}</strong><span>{p.minutes} min · {p.starts} starter · {p.points} poeng</span><span>Minutter i R{data.history.join(', R')||'–'}</span><strong>{p.recent.map(m=>m??'–').join(' · ')||'Ikke tilgjengelig'}</strong><small>Poeng og form kan endres under runden.</small></div>}
-    {!fplBoard&&ids.includes(p.id)&&<div className="actions"><button className="btn secondary" onClick={()=>setSwapMode(p.id)}><ArrowUpDown size={17}/>Bytt plass</button><button className="btn primary" onClick={()=>compareTo(undefined,p.id)}><Columns2 size={17}/>Sammenlign</button></div>}
+    {ids.includes(p.id)&&<div className="actions"><button className="btn secondary" onClick={()=>setSwapMode(p.id)}><ArrowUpDown size={17}/>Bytt plass</button><button className="btn primary" onClick={()=>compareTo(undefined,p.id)}><Columns2 size={17}/>Sammenlign</button></div>}
    </div>
   </article>
  }
@@ -277,75 +264,82 @@ export default function Planner(){
  function chooseImport(){setImportError(false);open('import')}
  function loadJson(s:string){if(!importDraft(s)){setImportError(true);return}open('');notify('Draft-data er lastet inn på denne enheten')}
  function refresh(){refreshMatches(i=>i+1);reload().then(ok=>notify(ok==='all'?'Liga og spillerdata er oppdatert':ok==='players'?'Spillertall oppdatert. Beholder lagret liga.':'Viser sist hentede FPL-data. Du kan importere data under Kilder.'));void save()}
- function listRow(id:number,i:number){const p=pool[id];return <button key={id} disabled={!!swap&&!canSwap(id)&&id!==swap} className={'listRow '+((swap||boardPlayer.id)===id?'chosen':'')} onClick={()=>pick(id)}>{name(p,i>=11?'Benk '+(i===11?'K':i-11)+' · '+team(p).short:'')}<span>{fixture(p,boardWeek)}</span>{!fplBoard&&<><span>{num(p.form)}</span><span>{stats[id].mins}</span><strong>{num(xp(id))}</strong></>}</button>}
+ function listRow(id:number,i:number){const p=pool[id];return <button key={id} disabled={!!swap&&!canSwap(id)&&id!==swap} className={'listRow '+((swap||focus.id)===id?'chosen':'')} onClick={()=>pick(id)}>{name(p,i>=11?'Benk '+(i===11?'K':i-11)+' · '+team(p).short:'')}<span>{fixture(p,week)}</span><span>{num(p.form)}</span><span>{stats[id].mins}</span><strong>{num(xp(id))}</strong></button>}
+ function boardViews(){return (
+     <div className="seg boardViews" role="group" aria-label="Lagvisning">
+      <button aria-pressed={view==='pitch'} onClick={()=>{setView('pitch');setSwap(0)}}><FieldIcon size={17}/><span>Bane</span></button>
+      <button aria-pressed={view==='list'} onClick={()=>{setView('list');setSwap(0)}}><LayoutList size={17}/><span>Liste</span></button>
+      <button aria-pressed={view==='fixtures'} onClick={()=>{setView('fixtures');setSwap(0)}}><CalendarDays size={17}/><span>Kamper</span></button>
+     </div>
+ )}
  return <PitchTime initial={now}>
  <header><div className="wrap bar">
   <button className="brand" onClick={()=>{setKissBeat(i=>i+1);navigate(0)}}><KuromiMark key={kissBeat} className="coquetteMark"/><svg className="defaultMark" width="38" height="34" viewBox="0 0 46 36" fill="currentColor" aria-hidden="true"><path d="M12 2H30C53 2 46 34 24 34H4L9 14H20L17 24H25C33 24 37 12 28 12H9Z"/><path d="M3 2h6L6 12H0z"/></svg><span className="brandWord">Draftrommet</span></button>
-  <nav aria-label="Draftrommet">{tabs.map((t,i)=>{const Icon=icons[i];return <button key={t} className={tab===i?'on':''} aria-current={tab===i?'page':undefined} onClick={()=>i===1?goWaivers():navigate(i)}><Icon size={19}/>{t}{i===3&&!!trades.length&&<b>{trades.length}</b>}</button>})}</nav>
+  <nav aria-label="Draftrommet">{tabs.map((t,i)=>{const Icon=icons[i];return <button key={t} className={tab===i?'on':''} aria-current={tab===i?'page':undefined} onClick={()=>i===1?goWaivers():navigate(i)}><Icon size={19}/>{t}{i===3&&!archived&&!!trades.length&&<b>{trades.length}</b>}</button>})}</nav>
   <div className="right"><button className="appearanceTrigger" aria-label="Farger og stil" aria-haspopup="dialog" onClick={()=>open('appearance')}><Palette size={19} aria-hidden="true"/></button><button className="bell" aria-label={'Varsler, '+unread.length+' uleste'} onClick={()=>open('alerts')}>{unread.length?<BellRing size={20}/>:<Bell size={20}/>}{!!unread.length?<b>{unread.length}</b>:!!warnings.length&&<i/>}</button><button className="sync"  onClick={()=>open('prefs')}>{sync==='Lagret'?<SavedCheck/>:<CloudOff size={17}/>}<span>{sync}</span></button><button className="avatar" aria-label="Mine innstillinger" onClick={()=>open('prefs')}>DR</button></div>
  </div></header>
  <main className="wrap" data-flower-view={flowerViews[tab]}>
   {league.demo&&<div className="banner">Demodata – ikke bekreftet FPL-lag. Venter på oppdaterte ligadata.</div>}
   <div className="lineTop flowerSurface">
    <PageFlowers design={roundFlowers[tab]??'sweep'} region="round"/>
-   <div className="round"><h1>Runde <span>{week}</span></h1><div className="arrows"><button aria-label="Forrige runde" disabled={week<=1} onClick={()=>pickWeek(week-1)}><ChevronLeft size={19}/></button><button aria-label="Neste runde" disabled={week>=38} onClick={()=>pickWeek(week+1)}><ChevronRight size={19}/></button></div></div>
-   <div className="dates"><div className="deadline"><Clock3 size={18}/><div><small>Waiverfrist</small><strong>{date(when.waiver)}</strong>{deadlineStatus(when.waiver,now)&&<em className="deadlineSoon">Frist innen 24 t</em>}</div></div>
-    <div className="deadline"><CalendarDays size={18}/><div><small>Lagfrist</small><strong>{date(when.deadline)}</strong>{deadlineStatus(when.deadline,now)&&<em className="deadlineSoon">Frist innen 24 t</em>}</div></div></div>
+   <div className="round"><div className="roundPicker">
+    <h1>Runde <span>{week}</span></h1><ChevronDown size={18} aria-hidden="true"/>
+    <select value={week} aria-label="Velg runde" onChange={e=>pickWeek(Number(e.currentTarget.value))}>
+     {data.weeks.map(w=><option key={w.id} value={w.id}>Runde {w.id}{w.finished?' · Ferdig':Date.parse(w.deadline)<=now?' · Pågår':w.id===current?' · Planlegg':''}</option>)}
+    </select>
+   </div><div className="arrows"><button aria-label="Forrige runde" disabled={week<=1} onClick={()=>pickWeek(week-1)}><ChevronLeft size={19}/></button><button aria-label="Neste runde" disabled={week>=38} onClick={()=>pickWeek(week+1)}><ChevronRight size={19}/></button></div></div>
+   {archived?<div className="dates roundStatus">
+    <span>{archive?.report.final?'Ferdigspilt':!day?'FPL Draft':day.matches.some(m=>m.phase==='live')&&!failed?'Live':'Pågår'}
+     {day&&!archive?.report.final&&<> · {day.matches.filter(m=>m.phase==='done').length} av {day.matches.length} kamper ferdige</>}</span>
+    {current>week&&<button className="textButton nextPlan" onClick={()=>pickWeek(current)}>Planlegg R{current}<ChevronRight size={16}/></button>}
+   </div>:<div className="dates"><div className="deadline"><Clock3 size={18}/><div><small>Waiverfrist</small><strong>{date(when.waiver)}</strong>{deadlineStatus(when.waiver,now)&&<em className="deadlineSoon">Frist innen 24 t</em>}</div></div>
+    <div className="deadline"><CalendarDays size={18}/><div><small>Lagfrist</small><strong>{date(when.deadline)}</strong>{deadlineStatus(when.deadline,now)&&<em className="deadlineSoon">Frist innen 24 t</em>}</div></div></div>}
    <div className="tools"><button className="btn secondary" title="Spillerdata fra FPL Draft" disabled={busy} onClick={refresh} aria-label="Oppdater data"><RefreshCw size={17} className={busy?'spin':''}/><span>Oppdater data</span></button></div>
   </div>
-  {archived?<RoundArchive key={week} week={week} pool={pool} upcoming={current} goUpcoming={()=>pickWeek(current)} day={day} stale={failed} renderPitch={lineup=>validate(lineup,pool)?<div className="card board">{pitch(lineup.slice(0,11),lineup.slice(11))}</div>:null}/>:<>
-  {!!unread.length&&modal!=='alerts'&&<button className="newsTip" aria-live="polite" onClick={()=>open('alerts')}><BellRing size={18}/><span>{unread[0].title} · {unread[0].body}</span><b>{unread.length>1?'+'+(unread.length-1):'Vis'}</b></button>}
+  {archived?<RoundArchive key={week} week={week} name={me.name} pool={roundPool} teams={teams} result={archive} stale={failed}
+   retry={()=>refreshMatches(n=>n+1)} view={view} controls={boardViews()} pick={pick}
+   renderPitch={lineup=>pitch(lineup.slice(0,11),lineup.slice(11))}/>:<>
+  {week===current&&tip&&modal!=='alerts'&&<button className="newsTip" aria-live="polite" onClick={()=>open('alerts')}><BellRing size={18}/><span>{tip.title} · {tip.body}</span><b>{unread.length>1?'+'+(unread.length-1):'Vis'}</b></button>}
   {stale&&<div className="banner"><TriangleAlert size={18}/><span>Viser lagrede data fra {date(data.date,false)}. <button className="textButton" onClick={chooseImport}>Importer fra FPL</button></span></div>}
   {plan.custom&&<div className="banner"><UsersRound size={17}/>Manuell tropp er aktiv. <button className="textButton" onClick={()=>open('reset')}>Bruk FPL-troppen</button></div>}
   {!book.fresh&&(tab===1||tab===2||tab===3)&&<div className="banner"><TriangleAlert size={17}/><span>Eierlisten er utløpt. Oppdater data før du velger waivers.</span></div>}
-  {closed&&<div className="banner">Lagfristen er passert. {current>week&&<button className="textButton" onClick={()=>pickWeek(current)}>Gå til runde {current}</button>}</div>}
   {trades.some(t=>!validTrade(t))&&<div className="banner"><TriangleAlert size={18}/>En spiller i bytteplanen er ikke bekreftet ledig.</div>}
   {tab===3&&<SquadStatus league={league} feed={feed} fresh={book.fresh} busy={busy} pool={pool} planIds={ids} week={week}/>}
-  {tab===0&&data.roundReview&&<RoundReview report={matchdayReview(data.roundReview,official??[],day?.round===league.week?day:null)} stale={offline||stale||failed}/>}
   {tab===0&&<div className="layout">
    <section className="card board" id="board">
     <div className="boardHeader">
-     <div className="boardSource" role="group" aria-label="Laget du ser på">
-      <button aria-pressed={!fplBoard} onClick={()=>chooseBoard('plan')}><FieldIcon size={17}/>Planlagt lag</button>
-      <button aria-pressed={fplBoard} onClick={()=>chooseBoard('fpl')}><ShieldCheck size={17}/>FPL-laget{!!liveRound&&league.week===liveRound&&<span className="liveMark">Live R{liveRound}</span>}</button>
-     </div>
-     <div className="boardContext">
-      {fplBoard?<span>{official&&<b>Laguttak R{league.week} · </b>}{day?.round===boardWeek&&official&&view==='pitch'?<>Oppdatert <time dateTime={new Date(day.fetched).toISOString()}>{new Date(day.fetched).toLocaleTimeString('nb-NO',{timeZone:'Europe/Oslo',hour:'2-digit',minute:'2-digit',second:'2-digit'})}</time></>:<>{fromServer?'Hentet':'Lagret kopi'} · <time dateTime={league.asOf}>{date(league.asOf,false)}</time></>}</span>:<span>Simulering · R{week}{!stale&&!trades.some(t=>!validTrade(t))&&<span className="boardXp"> · <b>{num(total(ids))} forv. p.</b></span>}</span>}
-      <InfoNote label="Forskjellen på planlagt lag og FPL-laget">
+     <div className="boardContext planContext">
+      <span><strong>Planlagt lag · R{week}</strong>{!stale&&!trades.some(t=>!validTrade(t))&&<span className="boardXp"> · <b>{num(total(ids))} forv. p.</b></span>}</span>
+      <InfoNote label="Om planen og FPL-laget">
        <p>Klokken teller ned til klubbens avspark. FP er forventede poeng for valgt runde, ikke faktiske poeng. FP* betyr at prognosen bygger på lagrede eller ufullstendige data. Når kampen starter, vises hjemmelaget først, kampminutt og spillerens poeng i akkurat den kampen. Trykk på spilleren for å se alle kampene i runden.</p>
-       <p>Planen endrer ikke laget ditt i FPL. FPL-laget viser registrerte spillere og siste publiserte laguttak når det er bekreftet. Kampoversikten begynner alltid i runden du velger øverst.</p>
+       <p>FPL publiserer laguttaket etter fristen. Frem til da ser du planen for runde {week}. Endringene dine lagres her og sendes ikke til FPL.</p>
        {!!squad.onlyFpl.length&&<p>Bare i FPL: {squad.onlyFpl.map(id=>pool[id]?.name||id).join(', ')}.</p>}
        {!!squad.onlyPlan.length&&<p>Bare i planen: {squad.onlyPlan.map(id=>pool[id]?.name||id).join(', ')}.</p>}
       </InfoNote>
      </div>
     </div>
     <div className="boardBar">
-     <div className="seg boardViews" role="group" aria-label="Lagvisning">
-      <button aria-pressed={view==='pitch'} onClick={()=>{setView('pitch');setSwap(0)}}><FieldIcon size={17}/><span>Bane</span></button>
-      <button aria-pressed={view==='list'} onClick={()=>{setView('list');setSwap(0)}}><LayoutList size={17}/><span>Liste</span></button>
-      <button aria-pressed={view==='fixtures'} onClick={()=>{setView('fixtures');setSwap(0)}}><CalendarDays size={17}/><span>Kamper</span></button>
-     </div>
-     {!fplBoard&&view!=='fixtures'&&<div className="boardActions">
+     {boardViews()}
+     {view!=='fixtures'&&<div className="boardActions">
       <button className="btn auto" disabled={trades.some(t=>!validTrade(t))} onClick={()=>open('auto')}>Foreslå ellever</button>
      </div>}
     </div>
     {swap!==0&&<div className="swapMsg"><ArrowUpDown size={18}/><span>Velg hvem som skal bytte plass med <b>{pool[swap].name}</b></span><button onClick={()=>setSwap(0)}>Avbryt</button></div>}
-    {view==='fixtures'?<FixtureTable data={data} pool={pool} week={week} start={boardStart} bench={boardBench} unordered={fplBoard&&!official?unconfirmedIds:undefined} onPlayer={pick}/>:
-     fplBoard&&!official?<div className="officialRoster"><p>FPL har ikke bekreftet startellever eller benk for denne troppen.</p><div className="miniList">{unconfirmedIds.map(id=><button key={id} onClick={()=>pick(id)}>{name(pool[id])}</button>)}</div></div>:
-     view==='pitch'?pitch(boardStart,boardBench):<div className={'list '+(fplBoard?'officialList':'')}><div className="listRow rowTitles"><span>Spiller</span><span>Kamp</span>{!fplBoard&&<><span>Form</span><span title="Forventede minutter">Min.*</span><span title="Forventede poeng">P.*</span></>}</div>{boardStart.map(listRow)}<h3>Benk</h3>{boardBench.map((id,i)=>listRow(id,i+11))}{!fplBoard&&<small>* Prognose for valgt runde</small>}</div>}
+    {view==='fixtures'?<FixtureTable data={data} pool={pool} week={week} start={start} bench={bench} onPlayer={pick}/>:
+     view==='pitch'?pitch(start,bench):<div className="list"><div className="listRow rowTitles"><span>Spiller</span><span>Kamp</span><span>Form</span><span title="Forventede minutter">Min.*</span><span title="Forventede poeng">P.*</span></div>{start.map(listRow)}<h3>Benk</h3>{bench.map((id,i)=>listRow(id,i+11))}<small>* Prognose for valgt runde</small></div>}
    </section>
-   <aside><div className="sideProfile">{(!fplBoard||fplIds.length>0)&&profile(boardPlayer)}</div>
-    {!fplBoard&&<article className="card health">
-     <button className="miniLeague" onClick={()=>navigate(4)}><Trophy size={18}/><strong>{me.name}</strong><span>{me.rank}. plass · {me.points} p.</span><ChevronRight size={16}/></button>
+   <aside><div className="sideProfile">{profile(focus)}</div>
+    <article className="card health">
+      <button className="miniLeague" onClick={()=>navigate(4)}><Trophy size={18}/><strong>{me.name}</strong><span>{me.rank}. plass · {me.points} p.</span><ChevronRight size={16}/></button>
      <div className="healthHead"><h2>Lagstatus</h2><span className="number">{issue.length+low.length}</span></div>
      {issue.map(p=><button key={p.id} className="alertRow" onClick={()=>pick(p.id)}><span className={'alertIcon '+(p.status==='d'?'caution':'')}><TriangleAlert size={19}/></span><span><strong>{p.name}</strong><small>{status(p)}{p.chance!==null?' · '+p.chance+' % spillsjanse':''}</small></span><ChevronRight size={17}/></button>)}
      {low.map(p=><button key={p.id} className="alertRow" onClick={()=>pick(p.id)}><span className="alertIcon caution"><Clock3 size={19}/></span><span><strong>{p.name}</strong><small>{stats[p.id].mins} forventede minutter</small></span><ChevronRight size={17}/></button>)}
      {!(issue.length+low.length)&&<p>Ingen flagg eller lav forventet spilletid.</p>}
      <button className="estimate" disabled={trades.some(t=>!validTrade(t))} onClick={()=>open('auto')}>Forventede poeng <b>{num(total(ids))}</b></button>
-    </article>}
+    </article>
    </aside>
   </div>}
-  {tab===0&&<ForecastAccuracy/>}
+  {tab===0&&<ForecastAccuracy key={week}/>}
   {tab===1&&<section className="card pagePanel">
    <div className="heading flowerSurface"><PageFlowers design="garden" region="section"/><div><h2>Waivers</h2><p>{me.name} har {me.priority}. prioritet av {league.sides.length} lag. {label}.</p></div>
     {book.fresh?<button className="btn secondary" onClick={()=>navigate(4)}><Trophy size={17}/>Vis liga</button>:<button className="btn secondary" onClick={()=>{paste('');open('paste')}}><ClipboardPaste size={17}/>Lim inn ledige</button>}</div>
@@ -414,15 +408,15 @@ export default function Planner(){
    <LeaderChase data={data} pool={pool} league={league} base={plan.base} analysis={analysis} week={week} current={current} trades={trades.length} estimateOnly={!fromServer||stale||!!data.partial}/>
    {!!Object.keys(plan.rounds).length&&<div className="savedWeeks"><h3>Lagrede oppsett</h3>{Object.entries(plan.rounds).map(([w,l])=><button key={w} className="btn secondary" onClick={()=>{pickWeek(+w);navigate(0)}}>Runde {w} · {l.trades.length} {l.trades.length===1?'bytte':'bytter'}</button>)}</div>}
   </section>}
-  {tab===4&&<LeaguePage league={league} week={week} data={data} nextWeek={data.weeks.some(w=>w.id===current&&Date.parse(w.deadline)>now)?current:null} projectionSaved={!fromServer||offline||stale||!!data.partial} pool={pool} xp={xp} identity={name} fixture={fixture} inspect={p=>ids.includes(p.id)?compareTo(undefined,p.id):compareTo(p)} openWaivers={()=>goWaivers()} stamp={label}/>}
+  {tab===4&&<LeaguePage league={league} week={week} data={data} nextWeek={closed?null:week} projectionSaved={!fromServer||offline||stale||!!data.partial} pool={pool} xp={xp} identity={name} fixture={fixture} inspect={p=>ids.includes(p.id)?compareTo(undefined,p.id):compareTo(p)} openWaivers={()=>goWaivers()} stamp={label}/>}
   </>}
-  <footer className="flowerSurface"><PageFlowers design={footerFlowers[tab]??'garden'} region="footer"/><button onClick={()=>open('sources')}><Info size={16}/>Kilder og beregninger</button><span>{data.manual?'Importert':data.partial?'Delvis oppdatert':offline?'Lagret kopi av FPL Draft':'FPL Draft'} · {date(data.date,false)} · Norsk tid</span></footer>
+  <footer className="flowerSurface"><PageFlowers design={footerFlowers[tab]??'garden'} region="footer"/><button onClick={()=>open('sources')}><Info size={16}/>Kilder og beregninger</button><span>{data.manual?'Importert':data.partial?'Delvis oppdatert':offline?'Lagret kopi av FPL Draft':'FPL Draft'} · {date(day?new Date(day.fetched).toISOString():data.date,false)} · Norsk tid</span></footer>
  </main>
  {modal==='appearance'&&<Modal title="Farger og stil" close={()=>open('')}><AppearanceOptions {...appearance}/><div className="actions end"><button className="btn primary" onClick={()=>open('')}>Ferdig</button></div></Modal>}
- {modal==='points'&&pool[pointPlayer]&&<PlayerForecast player={pool[pointPlayer]} data={data} week={boardWeek} now={now} saved={stale||offline} status={status(pool[pointPlayer])} close={()=>open('')}/>}
- {modal==='profile'&&archived&&pool[selected]&&<Modal title={pool[selected].name+' · Runde '+week} close={()=>open('')}><MatchDetails {...matchProps(pool[selected])} week={week}/></Modal>}
- {modal==='profile'&&!archived&&<Modal title="Spillerdetaljer" close={()=>open('')}>{profile(fplBoard&&pool[selected]?pool[selected]:focus)}</Modal>}
- {modal==='auto'&&<Modal title="Foreslått ellever" close={()=>open('')}>
+ {modal==='points'&&!archived&&pool[pointPlayer]&&<PlayerForecast player={pool[pointPlayer]} data={data} week={week} now={now} saved={stale||offline} status={status(pool[pointPlayer])} close={()=>open('')}/>}
+ {modal==='profile'&&archived&&archive?.lineup.some(p=>p.id===selected)&&pool[selected]&&<Modal title={pool[selected].name+' · Runde '+week} close={()=>open('')}><MatchDetails {...matchProps(roundPool[selected])} week={week}/></Modal>}
+ {modal==='profile'&&!archived&&<Modal title="Spillerdetaljer" close={()=>open('')}>{profile(focus)}</Modal>}
+ {modal==='auto'&&!archived&&<Modal title="Foreslått ellever" close={()=>open('')}>
   <div className="summary"><div><small>Nåværende ellever</small><b>{num(total(ids))} p.</b></div><div><small>Foreslått ellever</small><b className="positive">{num(total(forecastIds))} p.</b></div></div>
   <p>Gyldig startellever med høyest beregnet poengsum i runde {week}. Prognosen tar hensyn til form, forventet spilletid, skader og motstand.</p>
   {forecastIds.slice(0,11).some(id=>!start.includes(id))?<><div className="changes"><span className="positive">Inn</span>{forecastIds.slice(0,11).filter(id=>!start.includes(id)).map(id=>pool[id].name).join(', ')}</div><div className="changes"><span className="red">Ut</span>{start.filter(id=>!forecastIds.slice(0,11).includes(id)).map(id=>pool[id].name).join(', ')}</div></>:<p>Du har allerede den foreslåtte startelleveren.</p>}
@@ -431,7 +425,7 @@ export default function Planner(){
  </Modal>}
  {modal==='prefs'&&<Modal title="Mitt lag" close={()=>open('')}>
   <p>{me.name} · {league.name}. {label}. Planleggeren leser ligadata og sender ingen bytter eller laguttak til FPL.</p>
-  <div className="menu">{!archived&&<button onClick={()=>open('clear')}><Undo2 size={19}/>Nullstill runde {week}</button>}<button onClick={()=>open('reset')}><History size={19}/>Bruk gjeldende FPL-tropp</button><button onClick={()=>open('sources')}><Info size={19}/>Kilder og beregninger</button></div>
+  <div className="menu">{!archived&&<button onClick={()=>open('clear')}><Undo2 size={19}/>Nullstill runde {week}</button>}{!archived&&<button onClick={()=>open('reset')}><History size={19}/>Bruk gjeldende FPL-tropp</button>}<button onClick={()=>open('sources')}><Info size={19}/>Kilder og beregninger</button></div>
   <p>{sync==='Lagret'?'Planen lagres på den private siden.':sync+'. Prøv å oppdatere data når nettet er tilgjengelig.'}</p>
  </Modal>}
  {modal==='choose'&&<Modal title="Velg spiller" close={()=>open('')}>
@@ -461,7 +455,7 @@ export default function Planner(){
  {modal==='sources'&&<Modal title="Kilder og beregninger" close={()=>open('')}>
   <div className="copy">
    <h3>Kamper på banen</h3>
-   <p>Nedtellingen gjelder klubbens avspark, uansett hvem som starter. Under kampen hentes stilling og spillerpoeng fra <a href={'https://draft.premierleague.com/api/event/'+(recent?.id||week)+'/live'} target="_blank" rel="noreferrer">FPL Draft</a> hvert 30. sekund mens siden er åpen. Hjemmelaget står først. Poeng og bonus kan bli justert.</p>
+   <p>Nedtellingen gjelder klubbens avspark, uansett hvem som starter. Under kampen hentes stilling og spillerpoeng fra <a href={'https://draft.premierleague.com/api/event/'+week+'/live'} target="_blank" rel="noreferrer">FPL Draft</a> {pagesBootstrap()?'via GitHub. Appen ser etter nye tall hvert 30. sekund under kampen, men det kan gå en stund mellom hver publisering.':'hvert 30. sekund mens siden er åpen.'} Hjemmelaget står først. Poeng og bonus kan bli justert.</p>
    <p>Kampklokken kommer fra <a href="https://www.espn.com/soccer/scoreboard/_/league/eng.1" target="_blank" rel="noreferrer">ESPN</a> eller FPL. ≈ viser et anslag fra høyeste registrerte spilletid i kampen. «Live» betyr at minuttet mangler. Kildene kan ligge litt etter.</p>
    <h3>Registrerte opplysninger</h3>
    {offline&&<p className="yellow">Automatisk oppdatering mislyktes. Siden viser en lagret kopi.</p>}
@@ -469,7 +463,7 @@ export default function Planner(){
    <p><a target="_blank" rel="noreferrer" href="https://fantasy.premierleague.com/api/fixtures/">Terminlisten og kampvanskeligheten</a> er hentet fra FPL. H betyr hjemme og B betyr borte. Fargene viser FPLs vurdering av motstand fra lett til vanskelig.</p>
    <div className="key">{[1,2,3,4,5].map(i=><span key={i} className={'diff'+i}>{i}</span>)}</div>
    <p><a target="_blank" rel="noreferrer" href={'https://draft.premierleague.com/fixtures/'+week}>Kontroller fristene og kampene for runde {week}</a>. Flyttede kamper kan gi to eller ingen kamper i en runde.</p>
-   <button className="btn secondary" onClick={chooseImport}><ClipboardPaste size={17}/>Importer FPL-data</button><h3>Eierskap i Draft</h3><p><a href={'https://draft.premierleague.com/en/entry/'+entryID+'/event/'+league.week} target="_blank" rel="noreferrer">{me.name}</a> følger siste publiserte laguttak og <a href={'https://draft.premierleague.com/api/league/'+leagueID+'/element-status'} target="_blank" rel="noreferrer">eierlisten</a> i <a href={'https://draft.premierleague.com/api/league/'+leagueID+'/details'} target="_blank" rel="noreferrer">{league.name}</a>. {label}. {league.ordered?'Rekkefølgen tar utgangspunkt i runde '+league.week+'.':'Rekkefølgen er anslått siden laguttaket manglet.'} Oppdatering forsøkes ved åpning og hvert minutt mens siden er synlig. Manuelle troppsendringer pauser koblingen til troppen.</p>
+   <button className="btn secondary" onClick={chooseImport}><ClipboardPaste size={17}/>Importer FPL-data</button><h3>Eierskap i Draft</h3><p><a href={'https://draft.premierleague.com/en/entry/'+entryID+'/event/'+week} target="_blank" rel="noreferrer">{me.name}</a> følger siste publiserte laguttak og <a href={'https://draft.premierleague.com/api/league/'+leagueID+'/element-status'} target="_blank" rel="noreferrer">eierlisten</a> i <a href={'https://draft.premierleague.com/api/league/'+leagueID+'/details'} target="_blank" rel="noreferrer">{league.name}</a>. {label}. {archived?'Banen viser laguttaket FPL har publisert for den valgte runden.':'Lagoppstillingen er et forslag frem til FPL publiserer laguttaket.'} Oppdatering forsøkes ved åpning og hvert minutt mens siden er synlig. Manuelle troppsendringer pauser koblingen til troppen.</p>
    <p>Eierskap som er eldre enn tre timer, eller fra før siste waiver- eller lagfrist, må oppdateres før spillerne kan foreslås. En spiller må være registrert som ledig og stå uten eier. Låste spillere og spillere som inngår i en godkjent handel, holdes utenfor. Spillerstatus, spillbarhet og eierskap vurderes hver for seg. Overganger viser <a href={'https://draft.premierleague.com/api/draft/league/'+leagueID+'/transactions'} target="_blank" rel="noreferrer">gjennomførte transaksjoner</a>.</p>
    <h3>Prognoser </h3>
    <p>Forventet spilletid bygger på 75 % vektet snitt av inntil fem avsluttede runder og 25 % sesongsnitt per lagkamp. Nyeste runde får høyest vekt, fra 1 til 5. Ved manglende rundedata brukes sesongsnitt. Flere kamper i samme runde teller hver for seg.</p>

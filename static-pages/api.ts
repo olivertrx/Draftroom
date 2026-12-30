@@ -1,3 +1,6 @@
+import savedRounds from '../pages-feed/rounds.json'
+import {mergeRounds,validRound,type RoundFile} from '../lib/pages-rounds'
+import {scoreAccuracy} from '../lib/draft-tools'
 import snapshot from '../pages-feed/data.json'
 import defaultSnapshot from '../pages-feed/default-lag.json'
 import type {League} from '../lib/league'
@@ -11,6 +14,30 @@ export function localApi(feed:Data,base:string,defaultLeague:League|null){
  const key='draftroom-pages:plan:'+String(i?.entryID??'demo')
  const read=()=>{try{return JSON.parse(localStorage.getItem(key)||'null')??{revision:0,plan:null}}catch{return {revision:0,plan:null}}}
  let latest=feed,lastRefresh=Date.now()
+ let archive=savedRounds as unknown as RoundFile
+ const archiveKey='draftroom-pages:archive:'+archive.entryID+':'+archive.season
+ try{archive=mergeRounds(archive,JSON.parse(localStorage.getItem(archiveKey)??'null'),latest)}catch{}
+ let refreshing:Promise<boolean>|undefined
+ let checked=0
+ // One fetch for the whole season. The bundled, verified archive remains usable
+ // if the CDN has not caught up or the phone loses its connection.
+ async function syncRounds(){
+  if(Date.now()-checked<12000)return true
+  if(!refreshing)refreshing=(async()=>{
+   try{
+    const response=await getFeed('rounds.json',base,AbortSignal.timeout(10000))
+    if(!response.ok)return false
+    const fresh=await response.json() as RoundFile
+    if(fresh?.entryID!==i?.entryID||fresh.season!==archive.season||!fresh.rounds)return false
+    archive=mergeRounds(archive,fresh,latest)
+    try{localStorage.setItem(archiveKey,JSON.stringify(archive))}catch{}
+    checked=Date.now()
+    return true
+   }catch{return false}
+   finally{refreshing=undefined}
+  })()
+  return refreshing
+ }
  const combined=()=>currentDefault?{...latest,league:currentDefault}:privateData&&Date.parse(privateData.date)>=Date.parse(latest.date)?privateData:privateData?{...latest,league:privateData.league,roundReview:privateData.roundReview}:latest
  return async (path:string,init?:RequestInit):Promise<Response>=>{
   try{
@@ -28,13 +55,27 @@ export function localApi(feed:Data,base:string,defaultLeague:League|null){
     }
     return send(read())
    }
-   if(url.pathname==='/api/matchday'){
-    const r=Number(url.searchParams.get('r'))
-    if(!Number.isInteger(r)||r<1||r>38)return send({},400)
-    const result=await getFeed('matchday-'+r+'.json',base,init?.signal??undefined)
-    return result.ok?result:send({},503)
+   if(['/api/round-archive','/api/matchday','/api/calibration'].includes(url.pathname)){
+    if(!currentDefault||i?.entryID!==archive.entryID||archive.season!==latest.weeks[0].deadline.slice(0,4))return send({},404)
+    if(url.pathname==='/api/calibration'){
+     await syncRounds()
+     const reviews=latest.weeks.flatMap(w=>{
+      const row=archive.rounds[w.id]
+      return validRound(row,w,latest)&&row.report.final&&row.report.forecast!==null?[row.report]:[]
+     }).reverse().slice(0,8)
+     return send({...scoreAccuracy(reviews),missing:0})
+    }
+    const round=Number(url.searchParams.get('r'))
+    const week=latest.weeks.find(w=>w.id===round)
+    if(!week)return send({},400)
+    if(Date.parse(week.deadline)>Date.now())return send({},404)
+    const existing=archive.rounds[round]
+    const synced=(existing?.report.final && validRound(existing,week,latest)) || await syncRounds()
+    const row=archive.rounds[round]
+    if(!validRound(row,week,latest))return send({},404)
+    if(url.pathname==='/api/matchday')return send(row.day)
+    return send({...row,stale:!row.report.final&&(!synced||Date.now()-row.day.fetched>45*60000)})
    }
-   if(url.pathname==='/api/calibration'||url.pathname==='/api/round-archive')return send({error:'Historikk krever den private live-versjonen.'},503)
    return send({},404)
   }catch{return send({error:'Data er ikke tilgjengelig'},503)}
  }
@@ -43,9 +84,9 @@ async function getFeed(file:string,base:string,signal?:AbortSignal){
  // GitHub Actions updates public football statistics on main; raw hosting provides CORS.
  // No private league IDs, cookies, or credentials are sent here.
  if(location.hostname==='olivertrx.github.io'){
-  try{const raw=await fetch('https://raw.githubusercontent.com/olivertrx/Draftroom/main/pages-feed/'+file,{cache:'no-store',credentials:'omit',signal:signal??AbortSignal.timeout(8000)});if(raw.ok)return raw}catch{}
+  try{const raw=await fetch('https://raw.githubusercontent.com/olivertrx/Draftroom/main/pages-feed/'+file,{cache:'no-store',credentials:'omit',signal:signal?AbortSignal.any([signal,AbortSignal.timeout(5000)]):AbortSignal.timeout(8000)});if(raw.ok)return raw}catch{}
  }
- return fetch(new URL('pages-feed/'+file,base),{cache:'no-store',signal})
+ return fetch(new URL('pages-feed/'+file,base),{cache:'no-store',signal:signal??AbortSignal.timeout(8000)})
 }
 export async function publicFeed(base:string):Promise<Data>{
  try{const r=await getFeed('data.json',base);if(r.ok){const d=await r.json() as Data&{league?:unknown};if(d?.players?.length>=450&&d?.weeks?.length===38&&!d.league&&Date.parse(d.date)>=Date.parse(snapshot.date))return d}}

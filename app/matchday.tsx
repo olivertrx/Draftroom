@@ -1,13 +1,14 @@
 'use client'
-import {assetUrl} from '../lib/client-api'
-import {apiFetch} from '../lib/client-api'
+import {apiFetch,assetUrl,pagesBootstrap} from '../lib/client-api'
+import type {RoundArchive} from '../lib/round-archive'
 import {createContext,useContext,useEffect,useState,type ReactNode} from 'react'
 import {Timer} from 'lucide-react'
 import {countdown,primaryMatch,type Matchday,type MatchFrame} from '../lib/matchday'
-import type {Team,Match} from '../lib/football'
+import type {Team} from '../lib/football'
 
+type RoundData=RoundArchive & {day:Matchday,clubs?:Record<number,number>,stale?:boolean}
 export function useMatchday(round:number,final:boolean,refresh:number){
- const [result,setResult]=useState<Matchday|null>(null)
+ const [result,setResult]=useState<RoundData|null>(null)
  const [failed,setFailed]=useState(0)
  useEffect(()=>{
   if(!round)return
@@ -20,14 +21,23 @@ export function useMatchday(round:number,final:boolean,refresh:number){
    const began=Date.now()
    let delay=30000
    try{
-    const r=await apiFetch('/api/matchday?r='+round,{cache:'no-store',signal:AbortSignal.any([abort.signal,AbortSignal.timeout(16000)])})
+    const opts={cache:'no-store' as const,signal:AbortSignal.any([abort.signal,AbortSignal.timeout(16000)])}
+    // Pages packages both halves together. The server edition has a separate
+    // live clock endpoint. Commit either pair in a single state update.
+    const [r,live]=await Promise.all([
+     apiFetch('/api/round-archive?r='+round,opts),
+     pagesBootstrap()?null:apiFetch('/api/matchday?r='+round,opts)
+    ])
     if(!r.ok)throw Error()
-    const day=await r.json() as Matchday
-    if(day.round!==round||!day.matches?.length||!Number.isFinite(day.fetched))throw Error()
+    const row=await r.json() as RoundData
+    const day=live?.ok?await live.json() as Matchday:row.day
+    if(row.round!==round||row.report?.round!==round||!Array.isArray(row.lineup)||
+      row.lineup.length!==15||row.lineup.some((p,i)=>p.position!==i+1)||
+      day?.round!==round||!day.matches?.length||!Number.isFinite(day.fetched))throw Error()
     if(stopped)return
-    setResult(day)
-    setFailed(0)
-    if(final&&day.matches.every(m=>m.phase==='done'))return
+    setResult(previous=>previous?.round===round&&previous.day.fetched>day.fetched?previous:{...row,day})
+    setFailed(row.stale?round:0)
+    if(row.report.final&&day.matches.every(m=>m.phase==='done'||m.phase==='postponed'))return
     if(day.matches.some(m=>m.phase==='live'))delay=Math.max(1000,30000-(Date.now()-began))
     else{
      const next=day.matches.filter(m=>m.phase==='scheduled'&&m.date).map(m=>Date.parse(m.date!)-Date.now())
@@ -47,7 +57,8 @@ export function useMatchday(round:number,final:boolean,refresh:number){
    window.removeEventListener('online',resume)
   }
  },[round,final,refresh])
- return {day:result?.round===round?result:null,failed:round>0&&failed===round}
+ const archive=result?.round===round?result:null
+ return {archive,day:archive?.day??null,failed:round>0&&failed===round}
 }
 
 // A single clock updates just the small time labels, never the planner or its forecasts.
@@ -102,8 +113,7 @@ export function PitchMatch({matches,id,teams,stale,club,partial,expected,week,fo
   <span className={'pointsRow'+(m.clock?.includes('+')?' addedTime':'')}><span>{time(m,stale)}</span><b>{m.players[id]?.points??'–'} p</b></span>
  </span>
 }
-export function MatchDetails({matches,id,teams,stale,week,next}:Props&{week:number,next?:Match}){
- const showNext=next&&!matches.some(m=>m.phase==='live'||m.phase==='scheduled'&&m.date)
+export function MatchDetails({matches,id,teams,stale,week}:Props&{week:number}){
  return <section className="matchDetails" aria-label={'Kamper i runde '+week}>
   {!matches.length&&<small>Ingen kamp registrert i runde {week}.</small>}
   {matches.map(m=>{
@@ -115,11 +125,5 @@ export function MatchDetails({matches,id,teams,stale,week,next}:Props&{week:numb
     {playing(m)?<div className="matchReturn"><b>{perf?.points??'–'} poeng</b><small>{perf?.minutes!=null?perf.minutes+' min spilt':'Spilletid ukjent'}</small></div>:<Until match={m}/>}
    </div>
   })}
-  {showNext&&<div className="matchDetail">
-   <div><small>Neste kamp · R{next.week} · {kickoff(next)}</small>
-    <div className="matchSides">{crest(teams[next.home])} {teams[next.home].short} <b>–</b> {teams[next.away].short} {crest(teams[next.away])}</div>
-   </div>
-   <Until match={{phase:'scheduled',date:next.date}}/>
-  </div>}
  </section>
 }

@@ -6,7 +6,7 @@ import type {LiveData} from '../lib/fetch-data';
 import leagueSnapshot from '../lib/league-snapshot.json';
 import {draftOnly} from '../lib/feed';
 import snapshot from '../lib/snapshot.json';
-import {fresh,validate,activeWeek,type Data,type Plan} from '../lib/football';
+import {fresh,validate,activeWeek,homeWeek,type Data,type Plan} from '../lib/football';
 export const initialData=(pagesBootstrap()?.data??snapshot) as Data;
 import {changes,followWeek,type Notice} from '../lib/alerts';
 type Copy={plan:Plan,revision:number,dirty:boolean};
@@ -25,8 +25,9 @@ function valid(p:Plan,d:Data){
 }
 export function useDraft(){
  const [data,setData]=useState<Data>(initialData);
- const [week,setWeek]=useState(bootstrap?activeWeek(initialData):16);
- const [now,setNow]=useState(Date.parse(initialData.date));
+ const [chosen,setWeek]=useState<number|null>(null);
+ const [now,setNow]=useState(()=>bootstrap?Date.now():Date.parse(initialData.date));
+ const week=chosen??homeWeek(data,now);
  const [busy,setBusy]=useState(false), [offline,setOffline]=useState(false);
  const [plan,update]=useState<Plan>(first);
  const [league,setLeague]=useState<League>(seed);
@@ -48,9 +49,9 @@ export function useDraft(){
   const w=activeWeek(d,n),old=showing.current
   if(old!==w){
    showing.current=w;setNow(n)
-   if(old)setWeek(selected=>followWeek(selected,old,w));else setWeek(w)
+   if(old)setWeek(selected=>selected===null||selected<old?selected:followWeek(selected,old,w))
    if(old&&old!==w||!old&&read('week:26')&&read('week:26')!==w)
-    record([{kind:'Runde',title:'Runde '+w+' er klar',body:'Sjekk fristene og velg startelleveren.',at:new Date(n).toISOString(),read:false},...journal.current])
+    record([{kind:'Runde',title:'Planlegg runde '+w,body:'Sjekk fristene og velg startelleveren.',at:new Date(n).toISOString(),read:false},...journal.current])
    write('week:26',w)
   }
  }

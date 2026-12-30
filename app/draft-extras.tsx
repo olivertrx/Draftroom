@@ -77,8 +77,8 @@ export function ForecastAccuracy(){
    {state==='error'&&<p>Kunne ikke hente historikken nå. <button className="textButton" onClick={()=>void read()}>Prøv igjen</button></p>}
    {results&&<>
     <p>{results.rows.length<3?`${results.rows.length} av 3 ferdigspilte runder med lagret anslag. For lite til å si hvor mye modellen vanligvis bommer.`:`Gjennomsnittlig bom: ${num(results.meanError!)} poeng over ${results.rows.length} runder. ${results.bias===0?'Ingen gjennomsnittlig skjevhet.':`Fasit var i snitt ${num(Math.abs(results.bias!))} poeng ${results.bias!>0?'høyere':'lavere'} enn anslaget.`}`}</p>
-    {!!results.rows.length&&<table className="extraTable"><thead><tr><th scope="col">Runde</th><th scope="col">Anslag</th><th scope="col">Fasit</th><th scope="col">Avvik</th></tr></thead><tbody>{results.rows.map(r=><tr key={r.round}><th scope="row">R{r.round}</th><td>{num(r.forecast)}</td><td>{r.actual}</td><td>{signed(r.error)}</td></tr>)}</tbody></table>}
-    <p>Siste åtte tilgjengelige runder. Anslaget er lagret før fristen for spillerne du faktisk startet. Fasit inkluderer automatiske benkebytter.{results.missing?' Noen laguttak kunne ikke hentes.':''}</p>
+    {!!results.rows.length&&<table className="extraTable"><thead><tr><th scope="col">Runde</th><th scope="col">Anslag</th><th scope="col">Fasit</th><th scope="col">Avvik</th></tr></thead><tbody>{results.rows.map(r=><tr key={r.round}><th scope="row">R{r.round}</th><td>{num(r.forecast)}{r.replayed?'*':''}</td><td>{r.actual}</td><td>{signed(r.error)}</td></tr>)}</tbody></table>}
+    <p>Siste åtte tilgjengelige runder. Anslagene bygger på spillerdata fra før lagfristen. Runder uten datagrunnlag er utelatt.{results.rows.some(row=>row.replayed)&&' * Beregnet i ettertid med data fra før fristen.'} Fasit inkluderer automatiske benkebytter.{results.missing?' Noen laguttak kunne ikke hentes.':''}</p>
    </>}
   </div>
  </details>

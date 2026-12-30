@@ -5,7 +5,7 @@ export const tenth=(n:number)=>Math.round(n*10)/10
 
 export function scoreAccuracy(reviews:ScoreReview[]){
  const rows=reviews.flatMap(r=>r.final&&r.actual!==null&&r.forecast!==null&&Number.isFinite(r.actual)&&Number.isFinite(r.forecast)
-  ?[{round:r.round,actual:r.actual,forecast:r.forecast,error:tenth(r.actual-r.forecast)}]:[])
+  ?[{round:r.round,actual:r.actual,forecast:r.forecast,error:tenth(r.actual-r.forecast),...(r.replayed?{replayed:true}:{})}]:[])
  return {
   rows,
   meanError:rows.length?tenth(rows.reduce((s,r)=>s+Math.abs(r.error),0)/rows.length):null,
