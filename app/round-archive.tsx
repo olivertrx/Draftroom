@@ -11,7 +11,7 @@ type Props={
  week:number,name:string,pool:Record<number,Player>,teams:Record<number,Team>,
  result:Archived & {day:Matchday}|null,stale:boolean,retry:()=>void,
  view:'pitch'|'list'|'fixtures',controls:ReactNode,pick:(id:number)=>void,
- renderPitch:(ids:number[])=>ReactNode
+ renderPitch:(ids:number[])=>ReactNode,profile:ReactNode
 }
 const time=(s:string|number)=>new Date(s).toLocaleTimeString('nb-NO',{timeZone:'Europe/Oslo',hour:'2-digit',minute:'2-digit'})
 const date=(s:string|number)=>new Date(s).toLocaleDateString('nb-NO',{timeZone:'Europe/Oslo',day:'numeric',month:'short'})
@@ -32,7 +32,7 @@ function Schedule({day,teams,stale}:{day:Matchday,teams:Record<number,Team>,stal
  </div>
 }
 
-export function RoundArchive({week,name,pool,teams,result,stale,retry,view,controls,pick,renderPitch}:Props){
+export function RoundArchive({week,name,pool,teams,result,stale,retry,view,controls,pick,renderPitch,profile}:Props){
  const ids=result?.lineup.map(p=>p.id)??[]
  const link=<a className="archiveLink" href={'https://draft.premierleague.com/en/entry/'+entryID+'/event/'+week} target="_blank" rel="noreferrer">Se runde {week} i FPL Draft</a>
  if(!result||result.round!==week||result.day.round!==week||result.report.round!==week||!validate(ids,pool)){
@@ -84,6 +84,7 @@ export function RoundArchive({week,name,pool,teams,result,stale,retry,view,contr
    {view==='pitch'?renderPitch(ids):view==='list'?list:games}
   </div>
   <aside>
+   <div className="sideProfile">{profile}</div>
    <div className="card roundAside"><h2>{view==='fixtures'?'Spillerpoeng':'Kamper'} · R{week}</h2>{view==='fixtures'?list:games}</div>
    {link}
   </aside>

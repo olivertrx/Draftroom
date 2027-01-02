@@ -81,3 +81,21 @@ test('Kun riktig rundes offisielle ellever oppdaterer foreløpig sum, fasiten st
  assert.equal(matchdayReview(report,ids.slice(0,10),day).actual,52)
  assert.equal(matchdayReview({...report,round:18},ids,day).actual,52)
 })
+
+test('Locked player card separates actual round performance from season stats and unplayed games', async()=>{
+ const {roundPlayerPerformance}=await import('../lib/matchday.ts')
+ const player={id:99,team:1}
+ const m=(phase,players={})=>({id:1,home:1,away:2,date:'2027-01-01T20:00:00Z',phase,clock:null,homeScore:null,awayScore:null,players})
+ const day={round:19,fetched:0,matches:[m('scheduled')],totals:{99:0}}
+ assert.deepEqual(roundPlayerPerformance(day,player,false),{matches:day.matches,played:0,minutes:null,points:null})
+ day.matches=[m('done',{99:{points:7,minutes:90}}),{...m('scheduled'),id:2}]
+ day.totals[99]=7
+ const live=roundPlayerPerformance(day,player,false)
+ assert.equal(live.points,7)
+ assert.equal(live.minutes,90)
+ assert.equal(live.played,1)
+ day.matches=[m('done',{99:{points:0,minutes:0}})]
+ day.totals[99]=0
+ assert.equal(roundPlayerPerformance(day,player,true).points,0)
+ assert.equal(roundPlayerPerformance(day,player,true).minutes,0)
+})

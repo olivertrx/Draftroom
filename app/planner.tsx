@@ -6,7 +6,7 @@ import {useDraft} from './state';
 import {health} from '../lib/alerts';
 import {Turf} from './pitch';
 import {MatchDetails,PitchMatch,PitchTime,matchText,useMatchday} from './matchday'
-import {playerMatches,roundMatches} from '../lib/matchday'
+import {playerMatches,roundMatches,roundPlayerPerformance} from '../lib/matchday'
 import {SquadStatus} from './squad-status';
 import {RoundArchive} from './round-archive';
 import {AppearanceOptions,useAppearance} from './appearance';
@@ -113,6 +113,7 @@ export default function Planner(){
   }
   return players
  },[archive,pool,teams])
+ const archiveFocus=archive?.lineup.find(p=>p.id===selected)??archive?.lineup[0]
  const frames=useMemo(()=>roundMatches(data,week,day),[data,week,day])
  function matchProps(p:Player){
   return {matches:playerMatches(frames,p),id:p.id,teams,stale:failed}
@@ -143,7 +144,7 @@ export default function Planner(){
  function navigate(n:number){if(n!==0&&archived)pickWeek(current);go(n);open('');setSwap(0);setDetail(false);window.scrollTo({top:0,behavior:'instant'})}
  function pickWeek(w:number){setWeek(w);if(w<current||Date.parse(data.weeks[w-1].deadline)<=now)go(0);open('');setSwap(0);setCompare(0);setMine(0);undo(null);tell('');setDetail(false)}
  function pick(id:number){
-  if(archived){select(id);open('profile');return}
+  if(archived){select(id);setDetail(false);if(window.matchMedia('(max-width: 880px)').matches)open('profile');return}
   if(swap){if(swap!==id&&canSwap(id)){update(replace(ids,swap,id),trades,pool[swap].name+' og '+pool[id].name+' har byttet plass');select(id)}setSwap(0);return}
   setDetail(false);select(id);if(window.matchMedia('(max-width: 880px)').matches)open('profile')
  }
@@ -203,14 +204,14 @@ export default function Planner(){
   </>
  }
  function node(id:number,benchIndex?:number){
-  const p=roundPool[id],active=archived?modal==='profile'&&selected===id:(swap||focus.id)===id, possible=!archived&&canSwap(id);
+  const p=roundPool[id],active=archived?archiveFocus?.id===id:(swap||focus.id)===id, possible=!archived&&canSwap(id);
   const props=matchProps(p),desc=matchText(props)||fixture(p,week)
   return <div className="playerTile" key={id}><button aria-label={p.name+', '+desc+(!archived&&flag(p)?', '+status(p):'')+(benchIndex!==undefined?', benk':'')} title={full(p)+' · '+team(p).name+' · '+desc} onClick={()=>pick(id)} aria-pressed={active} disabled={!archived&&!!swap&&!possible&&!active} className={'player '+(active?'active ':'')+(possible?'possible ':'')+(benchIndex!==undefined?'reserve ':'')}>
    <span className="jersey">{kit(p)}{!archived&&flag(p)&&<span className={'flag '+(p.status==='d'?'doubt':'')}><span>!</span></span>}{!archived&&trades.some(t=>t.inc===id)&&<span className="in"><ArrowLeftRight size={12}/></span>}{possible&&<span className="switch"><ArrowUpDown size={15}/></span>}</span>
    <span className="tag"><strong>{p.name}</strong><PitchMatch {...props} club={p.team} partial={!!data.partial||!frames.length} week={week} expected={!archived?xp(id):undefined} forecastStale={stale||offline||!!data.partial}/></span>
    {benchIndex!==undefined&&<span className="benchNo">{benchIndex===0?'K':benchIndex}</span>}
   </button>
-  {!archived&&<button type="button" className="playerInfo" aria-label={`Forventede poeng for ${p.name}, runde ${week}`} aria-haspopup="dialog" onClick={()=>{setPointPlayer(id);open('points')}}><Info size={16} aria-hidden="true"/></button>}
+  <button type="button" className="playerInfo" aria-label={`${archived?'Poeng og kampinfo':'Forventede poeng'} for ${p.name}, runde ${week}`} aria-haspopup="dialog" onClick={()=>{setPointPlayer(id);open('points')}}><Info size={16} aria-hidden="true"/></button>
   </div>
  }
  function profile(p:Player){
@@ -239,6 +240,47 @@ export default function Planner(){
     {ids.includes(p.id)&&<div className="actions"><button className="btn secondary" onClick={()=>setSwapMode(p.id)}><ArrowUpDown size={17}/>Bytt plass</button><button className="btn primary" onClick={()=>compareTo(undefined,p.id)}><Columns2 size={17}/>Sammenlign</button></div>}
    </div>
   </article>
+ }
+ function roundProfile(p:Player){
+  if(!archive||!day)return null
+  const row=archive.lineup.find(x=>x.id===p.id)
+  if(!row)return null
+  const performance=roundPlayerPerformance(day,p,archive.report.final)
+  const role=row.position<=11?'Startellever':row.position===12?'Reservekeeper':'Benk '+(row.position-12)
+  const info=()=>{setPointPlayer(p.id);open('points')}
+  return <article className="card profile" aria-label={p.name+' – spillerdetaljer runde '+week}>
+   <div className="portrait">
+    <div className="profileText"><div className="club">{badge(team(p),24)}{team(p).name}<span>·</span>{positions[p.pos]}</div>
+     <div className={'titleName '+(p.name.length>10?'long':'')}><span>{p.first===p.name?'':p.first.split(' ')[0]}</span><h2>{p.name}</h2></div>
+     <div className="fitness"><Check size={15}/>{role} · R{week}</div>
+    </div>
+    <PlayerPortrait key={p.code} code={p.code} name={full(p)} fallback={<div className="bigshirt">{kit(p)}</div>}/>
+   </div>
+   <div className="profileInner">
+    <MatchDetails {...matchProps(p)} week={week}/>
+    <div className="stats">
+     <div><span>Kamper</span><b>{performance.played}/{performance.matches.length}</b></div>
+     <div><span>Spilte min.</span><b>{performance.minutes??'–'}</b></div>
+     <div><span>{archive.report.final?'Poeng':'Poeng hittil'} R{week}</span><b className="accent">{performance.points??'–'}</b></div>
+    </div>
+    <div className="subHead"><h3>Poeng og kampinfo</h3><button aria-label={'Forklaring av poeng i runde '+week} onClick={info}><Info size={16}/></button></div>
+    <p className="roundPlayerNote">{archive.report.final?'FPLs avsluttede runde.':failed?'Viser sist hentede kampdata.':performance.played?'Foreløpige poeng fra FPL Draft.':'Venter på første kamp i runden.'} Laguttaket er låst.</p>
+    <button className="textButton detail" onClick={()=>setDetail(!detail)} aria-expanded={detail}>{detail?'Skjul statistikk':'Vis mer statistikk'}{detail?<ChevronUp size={16}/>:<ChevronDown size={16}/>}</button>
+    {detail&&<div className="more"><strong>{full(p)}</strong><small>Sesongstatistikk per siste oppdatering (ikke historisk rundedata)</small><span>{p.minutes} min · {p.starts} starter · {p.points} poeng</span><span>Form nå: {num(p.form)}</span></div>}
+   </div>
+  </article>
+ }
+ function roundPoints(p:Player){
+  if(!archive||!day)return null
+  const performance=roundPlayerPerformance(day,p,archive.report.final)
+  return <Modal title={p.name+' · Runde '+week} close={()=>open('')}>
+   <section className="forecastSheet" aria-label="Poengforklaring for valgt runde">
+    <div className="forecastHero"><span>{archive.report.final?'Faktiske poeng':'Poeng hittil'}</span><strong>{performance.points===null?'–':performance.points+' p.'}</strong></div>
+    <MatchDetails {...matchProps(p)} week={week}/>
+    <p className="forecastNote">{archive.report.final?'Poengene er fra FPLs avsluttede runde.':'Poengene er foreløpige. Bonus og poeng kan korrigeres frem til runden er ferdig.'} Dette er ikke forventede poeng. Kampvisningen viser poeng og spilletid for denne runden, ikke en beregnet prognose.</p>
+    <p className="forecastNote">Detaljert poengfordeling: <a href={'https://draft.premierleague.com/en/entry/'+entryID+'/event/'+week} target="_blank" rel="noreferrer">Se runde {week} i FPL Draft</a>.</p>
+   </section>
+  </Modal>
  }
  function column(p:Player){
   return <div className="compareOverview"><div>{kit(p)}</div><h2>{p.name}</h2><span>{team(p).name} · {positions[p.pos]}</span><small>{full(p)}</small></div>
@@ -298,7 +340,8 @@ export default function Planner(){
   </div>
   {archived?<RoundArchive key={week} week={week} name={me.name} pool={roundPool} teams={teams} result={archive} stale={failed}
    retry={()=>refreshMatches(n=>n+1)} view={view} controls={boardViews()} pick={pick}
-   renderPitch={lineup=>pitch(lineup.slice(0,11),lineup.slice(11))}/>:<>
+   renderPitch={lineup=>pitch(lineup.slice(0,11),lineup.slice(11))}
+   profile={archiveFocus&&roundPool[archiveFocus.id]?roundProfile(roundPool[archiveFocus.id]):null}/>:<>
   {week===current&&tip&&modal!=='alerts'&&<button className="newsTip" aria-live="polite" onClick={()=>open('alerts')}><BellRing size={18}/><span>{tip.title} · {tip.body}</span><b>{unread.length>1?'+'+(unread.length-1):'Vis'}</b></button>}
   {stale&&<div className="banner"><TriangleAlert size={18}/><span>Viser lagrede data fra {date(data.date,false)}. <button className="textButton" onClick={chooseImport}>Importer fra FPL</button></span></div>}
   {plan.custom&&<div className="banner"><UsersRound size={17}/>Manuell tropp er aktiv. <button className="textButton" onClick={()=>open('reset')}>Bruk FPL-troppen</button></div>}
@@ -414,7 +457,8 @@ export default function Planner(){
  </main>
  {modal==='appearance'&&<Modal title="Farger og stil" close={()=>open('')}><AppearanceOptions {...appearance}/><div className="actions end"><button className="btn primary" onClick={()=>open('')}>Ferdig</button></div></Modal>}
  {modal==='points'&&!archived&&pool[pointPlayer]&&<PlayerForecast player={pool[pointPlayer]} data={data} week={week} now={now} saved={stale||offline} status={status(pool[pointPlayer])} close={()=>open('')}/>}
- {modal==='profile'&&archived&&archive?.lineup.some(p=>p.id===selected)&&pool[selected]&&<Modal title={pool[selected].name+' · Runde '+week} close={()=>open('')}><MatchDetails {...matchProps(roundPool[selected])} week={week}/></Modal>}
+ {modal==='points'&&archived&&archive?.lineup.some(p=>p.id===pointPlayer)&&roundPool[pointPlayer]&&roundPoints(roundPool[pointPlayer])}
+ {modal==='profile'&&archived&&archiveFocus&&roundPool[archiveFocus.id]&&<Modal title="Spillerdetaljer" close={()=>open('')}>{roundProfile(roundPool[archiveFocus.id])}</Modal>}
  {modal==='profile'&&!archived&&<Modal title="Spillerdetaljer" close={()=>open('')}>{profile(focus)}</Modal>}
  {modal==='auto'&&!archived&&<Modal title="Foreslått ellever" close={()=>open('')}>
   <div className="summary"><div><small>Nåværende ellever</small><b>{num(total(ids))} p.</b></div><div><small>Foreslått ellever</small><b className="positive">{num(total(forecastIds))} p.</b></div></div>

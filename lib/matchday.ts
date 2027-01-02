@@ -108,3 +108,14 @@ export function primaryMatch(matches:MatchFrame[]){
  return matches.find(f=>f.phase==='live')??matches.find(f=>f.phase==='scheduled'&&f.date)??
   matches.find(f=>f.phase==='scheduled')??matches.at(-1)
 }
+
+
+// Results for the selected locked round only; never substitute season averages.
+export function roundPlayerPerformance(day:Matchday,player:Pick<Player,'id'|'team'>,final:boolean){
+ const matches=playerMatches(day.matches,player)
+ const played=matches.filter(m=>m.phase==='done'||m.phase==='live')
+ const allMinutes=played.map(m=>m.players[player.id]?.minutes)
+ const minutes=played.length&&allMinutes.every(m=>m!=null)?allMinutes.reduce<number>((n,m)=>n+(m??0),0):null
+ const points=(played.length||final)&&Number.isInteger(day.totals[player.id])?day.totals[player.id]:null
+ return {matches,played:played.length,minutes,points}
+}

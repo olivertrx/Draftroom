@@ -1911,3 +1911,7 @@ html{color:var(--theme-text,#f6f5ed)}
 :root[data-look="coquette"] .arrows button:not(:disabled):hover,
 :root[data-look="coquette"] .boardViews button:hover,
 :root[data-look="coquette"] .tools button:hover{background:var(--panel2);color:var(--accent)}
+
+/* Locked rounds reuse the player card, but never show editable forecast controls. */
+.roundArchive .sideProfile{margin-bottom:16px}
+.roundPlayerNote{font-size:.875rem;color:var(--muted);line-height:1.45;margin:8px 0 0}
