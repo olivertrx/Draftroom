@@ -1917,7 +1917,10 @@ html{color:var(--theme-text,#f6f5ed)}
 .roundPlayerNote{font-size:.875rem;color:var(--muted);line-height:1.45;margin:8px 0 0}
 
 /* Show the locked projection next to the actual result, without squeezing mobile tiles. */
-.pointsRow.withForecast{display:flex;flex-wrap:wrap;gap:2px 4px;width:100%;justify-content:center}
-.lockedForecast{white-space:nowrap;font-size:.725rem;color:var(--muted);font-weight:650}
-.lockedForecast strong{font-weight:820}
-@container(max-width:88px){.lockedForecast{flex-basis:100%;text-align:center;font-size:.69rem}}
+.pointsRow.withForecast{display:grid;grid-template-columns:max-content max-content;justify-content:center;align-items:baseline;gap:2px 4px;width:100%;min-width:0}
+.pointsRow.withForecast .lockedForecast{grid-column:1/-1;display:flex;justify-content:center;align-items:baseline;flex-wrap:wrap;gap:2px 5px;min-width:0;max-width:100%;font-size:.725rem;line-height:1.25;color:var(--muted);font-weight:650}
+.lockedForecast .forecastValue,.lockedForecast .forecastDelta{display:inline;white-space:nowrap;margin:0;padding:0;border:0;border-radius:0;background:none;box-shadow:none;line-height:inherit}
+.lockedForecast .forecastDelta{font-weight:820}
+.lockedForecast .forecastDelta.above{color:var(--positive)}
+.lockedForecast .forecastDelta.below{color:var(--red)}
+@container(max-width:88px){.pointsRow.withForecast{gap:2px 3px}.pointsRow.withForecast .lockedForecast{gap:2px 3px;font-size:.69rem;letter-spacing:-.15px}}

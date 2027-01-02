@@ -111,10 +111,10 @@ export function PitchMatch({matches,id,teams,stale,club,partial,expected,week,fo
  const delta=locked?playerForecastComparison(matches,roundActual,expected):null
  const compare=locked&&m.phase==='done'&&typeof expected==='number'&&Number.isFinite(expected)&&delta!==null
  const formatted=(n:number)=>n.toFixed(1).replace('.',',')
- const signed=(n:number)=>(n>0?'+':'')+formatted(n)
+ const signed=(n:number)=>(n>0?'+':n<0?'−':'')+formatted(Math.abs(n))
  return <span className={'pitchResult'+(m.phase==='live'&&!stale?' isLive':'')}>
   <span className="scoreRow">{crest(home)}<b>{score(m)}</b>{crest(away)}</span>
-  <span className={'pointsRow'+(m.clock?.includes('+')?' addedTime':'')+(compare?' withForecast':'')}><span>{time(m,stale)}</span><b>{matches.length>1&&compare?roundActual:m.players[id]?.points??'–'} p{matches.length>1&&compare?' R'+week:''}</b>{compare&&<span className="lockedForecast" title={'FP lagret før fristen: '+formatted(expected!)+' · Avvik '+signed(delta!)+' p.'}>FP {formatted(expected!)} <strong className={delta!>0?'positive':delta!<0?'red':''}>{signed(delta!)}</strong></span>}</span>
+  <span className={'pointsRow'+(m.clock?.includes('+')?' addedTime':'')+(compare?' withForecast':'')}><span>{time(m,stale)}</span><b>{matches.length>1&&compare?roundActual:m.players[id]?.points??'–'} p{matches.length>1&&compare?' R'+week:''}</b>{compare&&<span className="lockedForecast" title={'FP lagret før fristen: '+formatted(expected!)+' · Avvik '+signed(delta!)+' p.'}><span className="forecastValue">FP {formatted(expected!)}</span><span className={'forecastDelta '+(delta!>0?'above':delta!<0?'below':'even')} aria-label={'Avvik '+signed(delta!)+' poeng'}>{signed(delta!)}</span></span>}</span>
  </span>
 }
 export function MatchDetails({matches,id,teams,stale,week}:Props&{week:number}){
