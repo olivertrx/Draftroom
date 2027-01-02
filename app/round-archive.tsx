@@ -43,6 +43,7 @@ export function RoundArchive({week,name,pool,teams,result,stale,retry,view,contr
  }
  const {day,lineup}=result
  const {actual,final,forecast,captured}=matchdayReview(result.report,ids,day)
+ const lockedForecast=forecast!==null&&!result.report.replayed&&captured?forecast:null
  const games=<Schedule day={day} teams={teams} stale={stale}/>
  const list=<div className="roundList">
   {[{name:'Startellever',rows:lineup.slice(0,11)},{name:'Benk',rows:lineup.slice(11)}].map(group=>
@@ -69,11 +70,17 @@ export function RoundArchive({week,name,pool,teams,result,stale,retry,view,contr
      <small>{final?'FPL-laget · Sluttresultat':(stale?'Sist hentet ':'FPL-laget · Oppdatert ')+time(day.fetched)}</small>
     </div>
     <div className="roundTotal" aria-label={'Poeng i runde '+week}>
-     <strong>{actual??'–'} p</strong>
+     <div className="roundMetric roundExpected" aria-label={'Forventede poeng: '+(lockedForecast===null?'ikke lagret':number(lockedForecast))}>
+      <small>Forventet</small><strong>{lockedForecast===null?'–':number(lockedForecast)+' p'}</strong>
+     </div>
+     <div className="roundMetric roundActual" aria-label={(final?'Faktiske poeng: ':'Poeng hittil: ')+(actual??'–')}>
+      <small>{final?'Faktisk':'Hittil'}</small><strong>{actual===null?'–':actual+' p'}</strong>
+     </div>
      <details className="infoNote"><summary aria-label="Om rundepoengene"><Info size={17}/></summary>
       <div className="infoNoteBody">
        <p>{final?'FPLs endelige poengsum inkluderer automatiske benkebytter.':'Foreløpige poeng for startelleveren. FPL kan justere bonus og gjøre automatiske benkebytter.'}</p>
        {forecast!==null&&captured&&<p>Startelleveren er anslått til {number(forecast)} poeng med data fra {date(captured)} kl. {time(captured)}.{result.report.replayed&&' Anslaget er beregnet i ettertid.'}</p>}
+       {lockedForecast===null&&<p>Ingen bekreftet prognose lagret før lagfristen.</p>}
        <p>Kampdata hentet {date(day.fetched)} kl. {time(day.fetched)}.</p>
       </div>
      </details>

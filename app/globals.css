@@ -1924,3 +1924,19 @@ html{color:var(--theme-text,#f6f5ed)}
 .lockedForecast .forecastDelta.above{color:var(--positive)}
 .lockedForecast .forecastDelta.below{color:var(--red)}
 @container(max-width:88px){.pointsRow.withForecast{gap:2px 3px}.pointsRow.withForecast .lockedForecast{gap:2px 3px;font-size:.69rem;letter-spacing:-.15px}}
+
+/* Read the locked round estimate and official points at a glance. */
+.roundTotal{gap:9px;flex-shrink:0}
+.roundMetric{display:flex;flex-direction:column;align-items:flex-end;gap:3px;line-height:1;font-variant-numeric:tabular-nums}
+.roundMetric small{margin:0;font-size:.75rem;line-height:1.15;font-weight:650;color:var(--muted);white-space:nowrap}
+.roundMetric strong{font-size:1.48rem;letter-spacing:-.035em;font-weight:820;color:var(--theme-text);white-space:nowrap}
+.roundMetric.roundActual{border-left:1px solid var(--line);padding-left:12px;min-width:48px}
+.roundMetric.roundActual strong{color:var(--accent)}
+@media(max-width:510px){
+ .roundTotal{gap:6px}
+ .roundMetric{gap:2px}
+ .roundMetric small{font-size:.68rem}
+ .roundMetric strong{font-size:1.2rem}
+ .roundMetric.roundActual{padding-left:7px;min-width:37px}
+ .roundTotal .infoNote summary{min-width:28px}
+}
