@@ -1,4 +1,7 @@
 import savedRounds from '../pages-feed/rounds.json'
+import savedForecasts from '../pages-feed/forecasts.json'
+import {lockedPlayerRatings} from '../lib/round-archive'
+import type {RoundForecast} from '../lib/score-review'
 import {mergeRounds,validRound,type RoundFile} from '../lib/pages-rounds'
 import {scoreAccuracy} from '../lib/draft-tools'
 import snapshot from '../pages-feed/data.json'
@@ -74,7 +77,11 @@ export function localApi(feed:Data,base:string,defaultLeague:League|null){
     const row=archive.rounds[round]
     if(!validRound(row,week,latest))return send({},404)
     if(url.pathname==='/api/matchday')return send(row.day)
-    return send({...row,stale:!row.report.final&&(!synced||Date.now()-row.day.fetched>45*60000)})
+    // The bundled snapshot also covers the currently locked round if it was
+    // already archived before individual forecasts were included in round records.
+    const stored=(savedForecasts as Record<number,RoundForecast>)[round]
+    const playerForecast=row.playerForecast??(stored?.captured===row.report.captured?lockedPlayerRatings(week,row.lineup,stored):null)
+    return send({...row,playerForecast,stale:!row.report.final&&(!synced||Date.now()-row.day.fetched>45*60000)})
    }
    return send({},404)
   }catch{return send({error:'Data er ikke tilgjengelig'},503)}

@@ -3,7 +3,7 @@ import {apiFetch,assetUrl,pagesBootstrap} from '../lib/client-api'
 import type {RoundArchive} from '../lib/round-archive'
 import {createContext,useContext,useEffect,useState,type ReactNode} from 'react'
 import {Timer} from 'lucide-react'
-import {countdown,primaryMatch,type Matchday,type MatchFrame} from '../lib/matchday'
+import {countdown,primaryMatch,playerForecastComparison,type Matchday,type MatchFrame} from '../lib/matchday'
 import type {Team} from '../lib/football'
 
 type RoundData=RoundArchive & {day:Matchday,clubs?:Record<number,number>,stale?:boolean}
@@ -100,7 +100,7 @@ export function matchText({matches,id,teams,stale}:Props){
   return home+' '+score(m)+' '+away+', '+time(m,stale)+', '+(m.players[id]?m.players[id].points+' poeng':'poeng mangler')
  }).join(' · ')
 }
-export function PitchMatch({matches,id,teams,stale,club,partial,expected,week,forecastStale=false}:Props&{club:number,partial:boolean,expected?:number,week:number,forecastStale?:boolean}){
+export function PitchMatch({matches,id,teams,stale,club,partial,expected,week,forecastStale=false,locked=false,roundActual}:Props&{club:number,partial:boolean,expected?:number,week:number,forecastStale?:boolean,locked?:boolean,roundActual?:number}){
  const m=primaryMatch(matches)
  if(!m)return <span className="noMatch">{partial?'Ukjent':'Kampfri'}</span>
  const home=teams[m.home],away=teams[m.away]
@@ -108,9 +108,13 @@ export function PitchMatch({matches,id,teams,stale,club,partial,expected,week,fo
   <span>{m.home===club?away.short+' (H)':home.short+' (B)'}{matches.length>1?' +':''}</span>
   <span className="kickoffForecast"><Until match={m}/>{expected!==undefined&&Number.isFinite(expected)&&m.phase==='scheduled'&&<b className="pitchForecast" title={'Forventede poeng i runde '+week+(forecastStale?' (lagrede data)':'')} aria-label={'Forventede poeng i runde '+week+': '+expected.toFixed(1).replace('.',',')+(forecastStale?' (lagrede data)':'')}>FP{forecastStale?'*':''} {expected.toFixed(1).replace('.',',')}</b>}</span>
  </span>
+ const delta=locked?playerForecastComparison(matches,roundActual,expected):null
+ const compare=locked&&m.phase==='done'&&typeof expected==='number'&&Number.isFinite(expected)&&delta!==null
+ const formatted=(n:number)=>n.toFixed(1).replace('.',',')
+ const signed=(n:number)=>(n>0?'+':'')+formatted(n)
  return <span className={'pitchResult'+(m.phase==='live'&&!stale?' isLive':'')}>
   <span className="scoreRow">{crest(home)}<b>{score(m)}</b>{crest(away)}</span>
-  <span className={'pointsRow'+(m.clock?.includes('+')?' addedTime':'')}><span>{time(m,stale)}</span><b>{m.players[id]?.points??'–'} p</b></span>
+  <span className={'pointsRow'+(m.clock?.includes('+')?' addedTime':'')+(compare?' withForecast':'')}><span>{time(m,stale)}</span><b>{matches.length>1&&compare?roundActual:m.players[id]?.points??'–'} p{matches.length>1&&compare?' R'+week:''}</b>{compare&&<span className="lockedForecast" title={'FP lagret før fristen: '+formatted(expected!)+' · Avvik '+signed(delta!)+' p.'}>FP {formatted(expected!)} <strong className={delta!>0?'positive':delta!<0?'red':''}>{signed(delta!)}</strong></span>}</span>
  </span>
 }
 export function MatchDetails({matches,id,teams,stale,week}:Props&{week:number}){

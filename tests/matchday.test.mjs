@@ -99,3 +99,12 @@ test('Locked player card separates actual round performance from season stats an
  assert.equal(roundPlayerPerformance(day,player,true).points,0)
  assert.equal(roundPlayerPerformance(day,player,true).minutes,0)
 })
+test('FP variance compares only all completed games against the locked round total',async()=>{
+ const {playerForecastComparison}=await import('../lib/matchday.ts')
+ assert.equal(playerForecastComparison([{phase:'done'}],4,4.6),-0.6)
+ assert.equal(playerForecastComparison([{phase:'done'},{phase:'scheduled'}],4,4.6),null)
+ assert.equal(playerForecastComparison([{phase:'done'},{phase:'done'}],9,4.6),4.4)
+ assert.equal(playerForecastComparison([{phase:'done'}],0,0),0)
+ assert.equal(playerForecastComparison([{phase:'live'}],4,1),null)
+ assert.equal(playerForecastComparison([{phase:'done'}],4,undefined),null)
+})

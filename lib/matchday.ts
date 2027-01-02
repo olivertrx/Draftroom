@@ -119,3 +119,12 @@ export function roundPlayerPerformance(day:Matchday,player:Pick<Player,'id'|'tea
  const points=(played.length||final)&&Number.isInteger(day.totals[player.id])?day.totals[player.id]:null
  return {matches,played:played.length,minutes,points}
 }
+
+
+// A round-level estimate can only be compared with a completed round-level
+// result. Never compare one fixture of a double gameweek to the entire forecast.
+export function playerForecastComparison(matches:MatchFrame[],actual:number|null|undefined,expected:number|null|undefined){
+ if(typeof actual!=='number'||!Number.isFinite(actual)||typeof expected!=='number'||!Number.isFinite(expected)||
+  !matches.length||!matches.every(m=>m.phase==='done'||m.phase==='postponed'))return null
+ return Math.round((actual-expected)*10)/10
+}

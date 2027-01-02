@@ -25,3 +25,10 @@ test('unavailable player points are not displayed as zero',()=>{
  assert.equal(a.lineup[1].points,null)
  assert.equal(a.report.actual,null)
 })
+test('Individual forecasts are locked to the exact pre-deadline snapshot, never replayed or post-deadline',()=>{
+ const snap={round:16,deadline:week.deadline,captured:'2026-12-19T10:00:00Z',ratings:{1:4.6,15:0,999:4}}
+ const a=makeRoundArchive(week,picks,live,null,1,snap)
+ assert.deepEqual(a.playerForecast,{captured:snap.captured,ratings:{1:4.6,15:0}})
+ for(const bad of [{...snap,replayed:true},{...snap,captured:week.deadline},{...snap,round:15},{...snap,deadline:'2026-12-18T11:00:00Z'}])
+  assert.equal(makeRoundArchive(week,picks,live,null,1,bad).playerForecast,undefined)
+})

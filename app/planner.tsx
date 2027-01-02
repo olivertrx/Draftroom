@@ -6,7 +6,7 @@ import {useDraft} from './state';
 import {health} from '../lib/alerts';
 import {Turf} from './pitch';
 import {MatchDetails,PitchMatch,PitchTime,matchText,useMatchday} from './matchday'
-import {playerMatches,roundMatches,roundPlayerPerformance} from '../lib/matchday'
+import {playerMatches,roundMatches,roundPlayerPerformance,playerForecastComparison} from '../lib/matchday'
 import {SquadStatus} from './squad-status';
 import {RoundArchive} from './round-archive';
 import {AppearanceOptions,useAppearance} from './appearance';
@@ -208,7 +208,7 @@ export default function Planner(){
   const props=matchProps(p),desc=matchText(props)||fixture(p,week)
   return <div className="playerTile" key={id}><button aria-label={p.name+', '+desc+(!archived&&flag(p)?', '+status(p):'')+(benchIndex!==undefined?', benk':'')} title={full(p)+' · '+team(p).name+' · '+desc} onClick={()=>pick(id)} aria-pressed={active} disabled={!archived&&!!swap&&!possible&&!active} className={'player '+(active?'active ':'')+(possible?'possible ':'')+(benchIndex!==undefined?'reserve ':'')}>
    <span className="jersey">{kit(p)}{!archived&&flag(p)&&<span className={'flag '+(p.status==='d'?'doubt':'')}><span>!</span></span>}{!archived&&trades.some(t=>t.inc===id)&&<span className="in"><ArrowLeftRight size={12}/></span>}{possible&&<span className="switch"><ArrowUpDown size={15}/></span>}</span>
-   <span className="tag"><strong>{p.name}</strong><PitchMatch {...props} club={p.team} partial={!!data.partial||!frames.length} week={week} expected={!archived?xp(id):undefined} forecastStale={stale||offline||!!data.partial}/></span>
+   <span className="tag"><strong>{p.name}</strong><PitchMatch {...props} club={p.team} partial={!!data.partial||!frames.length} week={week} expected={archived?archive?.playerForecast?.ratings[id]:xp(id)} locked={archived} roundActual={day?.totals[id]} forecastStale={!archived&&(stale||offline||!!data.partial)}/></span>
    {benchIndex!==undefined&&<span className="benchNo">{benchIndex===0?'K':benchIndex}</span>}
   </button>
   <button type="button" className="playerInfo" aria-label={`${archived?'Poeng og kampinfo':'Forventede poeng'} for ${p.name}, runde ${week}`} aria-haspopup="dialog" onClick={()=>{setPointPlayer(id);open('points')}}><Info size={16} aria-hidden="true"/></button>
@@ -273,11 +273,14 @@ export default function Planner(){
  function roundPoints(p:Player){
   if(!archive||!day)return null
   const performance=roundPlayerPerformance(day,p,archive.report.final)
+  const expected=archive.playerForecast?.ratings[p.id]
+  const diff=playerForecastComparison(performance.matches,performance.points,expected)
   return <Modal title={p.name+' · Runde '+week} close={()=>open('')}>
    <section className="forecastSheet" aria-label="Poengforklaring for valgt runde">
     <div className="forecastHero"><span>{archive.report.final?'Faktiske poeng':'Poeng hittil'}</span><strong>{performance.points===null?'–':performance.points+' p.'}</strong></div>
+    {typeof expected==='number'&&<div className="forecastHero"><span>FP før fristen{diff!==null?' · Avvik '+delta(diff)+' p.':''}</span><strong>{num(expected)} p.</strong></div>}
     <MatchDetails {...matchProps(p)} week={week}/>
-    <p className="forecastNote">{archive.report.final?'Poengene er fra FPLs avsluttede runde.':'Poengene er foreløpige. Bonus og poeng kan korrigeres frem til runden er ferdig.'} Dette er ikke forventede poeng. Kampvisningen viser poeng og spilletid for denne runden, ikke en beregnet prognose.</p>
+    <p className="forecastNote">{archive.report.final?'Poengene er fra FPLs avsluttede runde.':'Poengene er foreløpige. Bonus og poeng kan korrigeres frem til runden er ferdig.'} FP, hvis vist, ble lagret før fristen. Avviket sammenligner faktiske rundepoeng med anslaget først etter at alle spillerens kamper i runden er ferdige.</p>
     <p className="forecastNote">Detaljert poengfordeling: <a href={'https://draft.premierleague.com/en/entry/'+entryID+'/event/'+week} target="_blank" rel="noreferrer">Se runde {week} i FPL Draft</a>.</p>
    </section>
   </Modal>
